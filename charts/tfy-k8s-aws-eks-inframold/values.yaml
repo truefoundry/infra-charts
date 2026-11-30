@@ -18,6 +18,9 @@
 ##
 global:
   repoURL: ""
+  ## @param global.deployment.enabled Flag to enable deploying applications from the control plane. Set to false for an AI Gateway-only setup, which turns off tfyBuild, sfyManifestService, tfyController and tfyConfigs in the truefoundry chart
+  deployment:
+    enabled: true
 
 ## @param tenantName Parameters for tenantName
 ## Tenant Name - This is same as the name of the organization used to sign up
@@ -94,7 +97,7 @@ argocd:
   valuesOverride: {}
 
 ## @section argoWorkflows parameters
-## @param argoWorkflows.enabled Flag to enable Argo Workflows
+## @param argoWorkflows.enabled Flag to enable Argo Workflows. Image builds (tfyBuild in the truefoundry chart) run on Argo Workflows, so they are turned off when this is false
 ##
 argoWorkflows:
   enabled: true
@@ -476,6 +479,9 @@ truefoundry:
   ##
   devMode:
     enabled: false
+  ## @param truefoundry.resourceTier Resource tier for the control plane: small (dev and testing), medium (small production workloads) or large (large production workloads)
+  ##
+  resourceTier: medium
   ## @param truefoundry.valuesOverride [object] Config override from default config values
   ##
   valuesOverride: {}

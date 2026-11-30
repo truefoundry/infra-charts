@@ -5,16 +5,17 @@ Inframold, the superchart that configure your cluster on generic for truefoundry
 
 ### Global Parameters
 
-| Name               | Description                                                | Value |
-| ------------------ | ---------------------------------------------------------- | ----- |
-| `global.repoURL`   | Override chart repository URL for all Argo CD Applications | `""`  |
-| `tenantName`       | Parameters for tenantName                                  | `""`  |
-| `controlPlaneURL`  | Parameters for controlPlaneURL                             | `""`  |
-| `clusterName`      | Name of the cluster                                        | `""`  |
-| `registry`         | registry to override in the chart components               | `""`  |
-| `imagePullSecrets` | imagePullSecrets to override in the chart components       | `[]`  |
-| `tolerations`      | Tolerations for the all chart components                   | `[]`  |
-| `affinity`         | Affinity for the all chart components                      | `{}`  |
+| Name                        | Description                                                                                                                                                                                                  | Value  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| `global.repoURL`            | Override chart repository URL for all Argo CD Applications                                                                                                                                                   | `""`   |
+| `global.deployment.enabled` | Flag to enable deploying applications from the control plane. Set to false for an AI Gateway-only setup, which turns off tfyBuild, sfyManifestService, tfyController and tfyConfigs in the truefoundry chart | `true` |
+| `tenantName`                | Parameters for tenantName                                                                                                                                                                                    | `""`   |
+| `controlPlaneURL`           | Parameters for controlPlaneURL                                                                                                                                                                               | `""`   |
+| `clusterName`               | Name of the cluster                                                                                                                                                                                          | `""`   |
+| `registry`                  | registry to override in the chart components                                                                                                                                                                 | `""`   |
+| `imagePullSecrets`          | imagePullSecrets to override in the chart components                                                                                                                                                         | `[]`   |
+| `tolerations`               | Tolerations for the all chart components                                                                                                                                                                     | `[]`   |
+| `affinity`                  | Affinity for the all chart components                                                                                                                                                                        | `{}`   |
 
 ### argocd parameters
 
@@ -28,13 +29,13 @@ Inframold, the superchart that configure your cluster on generic for truefoundry
 
 ### argoWorkflows parameters
 
-| Name                           | Description                                          | Value  |
-| ------------------------------ | ---------------------------------------------------- | ------ |
-| `argoWorkflows.enabled`        | Flag to enable Argo Workflows                        | `true` |
-| `argoWorkflows.syncPolicy`     | ArgoCD syncPolicy for the argo-workflows Application | `{}`   |
-| `argoWorkflows.tolerations`    | Tolerations for Argo Workflows                       | `[]`   |
-| `argoWorkflows.affinity`       | Affinity for Argo Workflows                          | `{}`   |
-| `argoWorkflows.valuesOverride` | Config override from default config values           | `{}`   |
+| Name                           | Description                                                                                                                                      | Value  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| `argoWorkflows.enabled`        | Flag to enable Argo Workflows. Image builds (tfyBuild in the truefoundry chart) run on Argo Workflows, so they are turned off when this is false | `true` |
+| `argoWorkflows.syncPolicy`     | ArgoCD syncPolicy for the argo-workflows Application                                                                                             | `{}`   |
+| `argoWorkflows.tolerations`    | Tolerations for Argo Workflows                                                                                                                   | `[]`   |
+| `argoWorkflows.affinity`       | Affinity for Argo Workflows                                                                                                                      | `{}`   |
+| `argoWorkflows.valuesOverride` | Config override from default config values                                                                                                       | `{}`   |
 
 ### argoRollouts parameters
 
@@ -89,12 +90,13 @@ Inframold, the superchart that configure your cluster on generic for truefoundry
 
 ### truefoundry parameters
 
-| Name                          | Description                                       | Value   |
-| ----------------------------- | ------------------------------------------------- | ------- |
-| `truefoundry.enabled`         | Flag to enable TrueFoundry                        | `false` |
-| `truefoundry.syncPolicy`      | ArgoCD syncPolicy for the truefoundry Application | `{}`    |
-| `truefoundry.devMode.enabled` | Flag to enable TrueFoundry Dev mode               | `false` |
-| `truefoundry.valuesOverride`  | Config override from default config values        | `{}`    |
+| Name                          | Description                                                                                                                             | Value    |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `truefoundry.enabled`         | Flag to enable TrueFoundry                                                                                                              | `false`  |
+| `truefoundry.syncPolicy`      | ArgoCD syncPolicy for the truefoundry Application                                                                                       | `{}`     |
+| `truefoundry.devMode.enabled` | Flag to enable TrueFoundry Dev mode                                                                                                     | `false`  |
+| `truefoundry.resourceTier`    | Resource tier for the control plane: small (dev and testing), medium (small production workloads) or large (large production workloads) | `medium` |
+| `truefoundry.valuesOverride`  | Config override from default config values                                                                                              | `{}`     |
 
 ### truefoundryBootstrap parameters
 

@@ -15,7 +15,7 @@ spec:
     server: https://kubernetes.default.svc
   project: tfy-apps
   source:
-    targetRevision: 0.185.11
+    targetRevision: 0.185.38
     repoURL: {{ (.Values.global | default dict).repoURL | default "tfy.jfrog.io/tfy-helm" }}
     chart: truefoundry
     helm:
@@ -49,6 +49,7 @@ spec:
           {{- end }}
           tenantName: {{ .Values.tenantName }}
           controlPlaneURL: {{ .Values.controlPlaneURL }}
+          resourceTier: {{ .Values.truefoundry.resourceTier }}
           {{- if .Values.truefoundry.existingTruefoundryCredsSecret }}
           existingTruefoundryCredsSecret: {{ .Values.truefoundry.existingTruefoundryCredsSecret }}
           {{- else }}
@@ -181,6 +182,19 @@ spec:
           enabled: {{ .Values.truefoundry.sparkHistoryServer.enabled }}
         tfyWorkflowAdmin:
           enabled: {{ .Values.truefoundry.tfyWorkflowAdmin.enabled }}
+        {{- $deploymentEnabled := dig "deployment" "enabled" true (.Values.global | default dict) }}
+        {{- if or (not $deploymentEnabled) (not (dig "enabled" true (.Values.argoWorkflows | default dict))) }}
+        tfyBuild:
+          enabled: false
+        {{- end }}
+        {{- if not $deploymentEnabled }}
+        sfyManifestService:
+          enabled: false
+        tfyController:
+          enabled: false
+        tfyConfigs:
+          enabled: false
+        {{- end }}
         {{- end }}
 
   syncPolicy:
