@@ -1,6 +1,6 @@
 ## @section Global parameters
 global:
-  ## @param global.controlPlaneURL Control plane URL. Traces are forwarded to <controlPlaneURL>/api/otel/v1/traces (tfy-otel-collector).
+  ## @param global.controlPlaneURL Control plane URL used when forward.controlPlaneURL is empty. Traces go to <url>/api/otel/v1/traces (tfy-otel-collector).
   controlPlaneURL: ""
   ## @param global.namespaceOverride Namespace override (defaults to the release namespace)
   namespaceOverride: ""
@@ -43,9 +43,9 @@ global:
       ## @param global.customCA.image.registry Registry for the initContainer image (defaults to global.image.registry)
       registry: ""
       ## @param global.customCA.image.repository Repository for the initContainer image
-      repository: "tfy-mirror/alpine"
+      repository: "tfy-images/alpine"
       ## @param global.customCA.image.tag Tag for the initContainer image
-      tag: "3.21"
+      tag: "3.21.10"
     ## @param global.customCA.securityContext [object] Security context for the custom CA initContainer
     securityContext:
       runAsGroup: 1001
@@ -79,12 +79,12 @@ image:
   ## @param image.registry Image registry (defaults to global.image.registry)
   registry: ""
   ## @param image.repository Image repository
-  repository: tfy-mirror/timberio/vector
-  ## @param image.tag Image tag
-  tag: 0.58.0-distroless-libc
+  repository: tfy-images/vector
+  ## @param image.tag Image tag. Chainguard Vector, synced from cgr.dev/truefoundry.com/vector.
+  tag: 0.61.0
   ## @param image.pullPolicy Image pull policy
   pullPolicy: IfNotPresent
-## The default image on tfy.jfrog.io/tfy-mirror is pullable anonymously, so no secret is needed.
+## The default image on tfy.jfrog.io/tfy-images is pullable anonymously, so no secret is needed.
 ## The gateway's own imagePullSecrets are not inherited (only global.* reaches this subchart). 
 ## TODO: If global.image.registry points to a private mirror (for example in air-gapped installs), set
 ## global.imagePullSecrets or tfy-otel-buffer.imagePullSecrets, otherwise the pods fail with ImagePullBackOff.
@@ -107,9 +107,15 @@ buffer:
   ## @param buffer.headroomBytes Disk kept free on each volume for buffer overhead. Default 2 GiB.
   headroomBytes: 2147483648
 
-## forward Delivery settings for the control plane sink (tfy_otel_traces). The destination,
-## encoding, and credentials are fixed by the chart.
+## forward Delivery settings for the control plane sink (tfy_otel_traces). The sink shape,
+## encoding, and credentials stay fixed; only the control-plane base URL can be overridden.
 forward:
+  ## Base URL for the locked control-plane sink (path /api/otel/v1/traces is always appended).
+  ## Empty uses global.controlPlaneURL. Supports Helm templating via tpl (for example
+  ## http://{{ .Release.Name }}-tfy-proxy:8080). The truefoundry umbrella sets this to the
+  ## in-cluster proxy when the gateway and control plane share a release.
+  ## @param forward.controlPlaneURL Override for the control-plane base URL used by tfy_otel_traces
+  controlPlaneURL: ""
   ## Vector's opentelemetry sink only speaks HTTP, so this applies to the OTLP HTTP body.
   ## @param forward.compression Compression for the control plane export: gzip, none, snappy, zlib, or zstd
   compression: gzip
