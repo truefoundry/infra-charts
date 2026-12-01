@@ -458,7 +458,8 @@ metricsV2:
 ## Off by default. networkPolicy.mode picks one of two models:
 ##   legacy: the same policies as earlier chart versions. Any release pod can reach any other,
 ##     egress is open, and allowedIngressFrom adds callers from other namespaces.
-##   perComponent: one ingress allow-list per entry in networkPolicy.components. Egress stays open.
+##   perComponent: one ingress allow-list per entry in networkPolicy.components. Egress stays open
+##     for most pods; build workflow / buildkitd pods use networkPolicy.buildEgress instead.
 networkPolicy:
   ## @param networkPolicy.enabled Create NetworkPolicies in the control-plane namespace
   enabled: false
@@ -495,6 +496,28 @@ networkPolicy:
   ## agentFromNamespaces:
   ##   - namespace: tfy-agent
   agentFromNamespaces: []
+  ## networkPolicy.buildEgress Restrict egress from image-build pods (tfy-build workflow/Job pods and
+  ## tfy-buildkitd-service). Only applies when networkPolicy.enabled and mode is perComponent.
+  ## Those pods are excluded from allow-all-egress. Dockerfile RUN / registry traffic from BuildKit
+  ## (sidecar or shared daemon) cannot reach RFC1918, CGNAT, or link-local (metadata) ranges; public
+  ## registries and the internet remain reachable. tfy-build is still allowed DNS, servicefoundry-server:3000
+  ## (status callback), and tfy-buildkitd-service:1234 (shared BuildKit).
+  buildEgress:
+    ## @param networkPolicy.buildEgress.enabled Carve build / buildkitd pods out of allow-all-egress and apply a restricted egress policy (perComponent mode only)
+    enabled: true
+    ## @param networkPolicy.buildEgress.deniedEgressCIDRs [array] CIDRs subtracted from 0.0.0.0/0 and ::/0 for build egress. Defaults block private, CGNAT and link-local (including cloud metadata 169.254.0.0/16).
+    deniedEgressCIDRs:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+      - 100.64.0.0/10
+      - 169.254.0.0/16
+      - fd00::/8
+      - fe80::/10
+    ## @param networkPolicy.buildEgress.kubernetesAPICidrs [array] CIDRs of the Kubernetes API server. Argo workflow executors on tfy-build pods need this; leave empty only if the API is reachable on a public address. Example: ["10.0.0.1/32"] or the EKS/GKE private endpoint range.
+    kubernetesAPICidrs: []
+    ## @param networkPolicy.buildEgress.extraEgress [array] Raw NetworkPolicyEgressRule entries appended to both build egress policies (private registry CIDRs, internal git, etc.)
+    extraEgress: []
   ## @param networkPolicy.components [object] Per-component allow-lists. Each entry selects pods by `name` (app.kubernetes.io/name) and sets ingress `rules` and optional `extraIngress`.
   ## A rule has TCP `ports` and its callers: `from` (component names in this release) and/or `fromNamespaces`
   ## ({namespace, podSelector}). With neither, any source may connect on those ports.

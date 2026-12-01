@@ -51,7 +51,8 @@ compute-plane clusters is not covered.
   namespaces can connect only if listed in `networkPolicy.allowedIngressFrom` (plus raw
   `networkPolicy.extraIngress` rules), and egress is open.
 - **`perComponent`**: one ingress allow-list per entry in `networkPolicy.components`. Egress stays
-  open. The rest of this section describes this mode.
+  open for most pods; image-build pods (`tfy-build`, `tfy-buildkitd-service`) use
+  `networkPolicy.buildEgress` instead (on by default). The rest of this section describes this mode.
 
 An empty `mode` (the default) means `legacy`, so existing installs keep their policies.
 
@@ -80,7 +81,9 @@ networkPolicy:
 |--------|---------------|---------|
 | `default-deny-ingress` | `networkPolicy.enabled` | Deny all ingress to the release's pods |
 | `ing-<component>` | `networkPolicy.enabled` | Ingress allow-list for one component |
-| `allow-all-egress` | `networkPolicy.enabled` | Keep egress open |
+| `allow-all-egress` | `networkPolicy.enabled` | Keep egress open for non-build pods (excludes `tfy-build` / `tfy-buildkitd-service` when `buildEgress.enabled`) |
+| `egr-tfy-build` | `buildEgress.enabled` (default) | Restricted egress for Argo/Job build pods |
+| `egr-tfy-buildkitd-service` | `buildEgress.enabled` (default) | Restricted egress for the shared BuildKit daemon |
 
 ### Enable
 
@@ -90,6 +93,10 @@ networkPolicy:
   mode: perComponent
   metricsFromNamespaces:
     - namespace: prometheus
+  # Argo workflow executors need the API server. Set your apiserver VIP/CIDR when it is private:
+  # buildEgress:
+  #   kubernetesAPICidrs:
+  #     - 10.0.0.1/32
 ```
 
 If your gateway isn't the TrueFoundry Istio gateway (`istio: tfy-istio-ingress` in `istio-system`),
@@ -97,6 +104,17 @@ also set `extraIngress` as described in [Routes that bypass tfy-proxy](#routes-t
 
 Check the allow-lists against flow logs on a non-production control plane before you enable them in
 production.
+
+### Build egress
+
+With `mode: perComponent` and `buildEgress.enabled: true` (the default), build workflow/Job pods and
+`tfy-buildkitd-service` cannot reach private, CGNAT, or link-local addresses (including cloud
+metadata at `169.254.0.0/16`). Public registries and the internet remain allowed. `tfy-build` may
+still call DNS, `servicefoundry-server:3000` (status callback), and `tfy-buildkitd-service:1234`.
+
+Set `buildEgress.kubernetesAPICidrs` to your Kubernetes API address when Argo runs builds (executors
+must reach the apiserver). Use `buildEgress.extraEgress` for a private registry or internal git.
+Set `buildEgress.enabled: false` to put build pods back on allow-all egress.
 
 ### Per-component rules
 
@@ -722,16 +740,20 @@ trueforge:
 
 | Name                                  | Description                                                                                                                                                               | Value   |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `networkPolicy.enabled`               | Create NetworkPolicies in the control-plane namespace                                                                                                                     | `false` |
-| `networkPolicy.mode`                  | Policy model: "legacy" (same as earlier versions) or "perComponent" (per-component allow-lists from networkPolicy.components). Empty picks legacy.                        | `""`    |
-| `networkPolicy.labels`                | Extra labels on NetworkPolicy objects (merged with global.labels)                                                                                                         | `{}`    |
-| `networkPolicy.annotations`           | Extra annotations on NetworkPolicy objects (merged with global.annotations)                                                                                               | `{}`    |
-| `networkPolicy.allowedIngressFrom`    | Legacy mode only: namespaces allowed to reach the release's pods. Omit `podSelector` to allow every pod in the namespace.                                                 | `[]`    |
-| `networkPolicy.extraIngress`          | Legacy mode only: raw ingress rules for sources allowedIngressFrom cannot express (ipBlock, ports, matchExpressions). Has no effect unless allowedIngressFrom is set.     | `[]`    |
-| `networkPolicy.metricsFromNamespaces` | Namespaces allowed to scrape each component's `metricsPorts` (`namespace`, optional `podSelector`). Empty blocks scraping from outside the release.                       | `[]`    |
-| `networkPolicy.sidecarMetricsPorts`   | Extra TCP ports opened to metricsFromNamespaces on every component. Set when a mesh sidecar is scraped, e.g. [15020] for Istio.                                           | `[]`    |
-| `networkPolicy.agentFromNamespaces`   | Namespaces of tfy-agents on this cluster that dial the control plane directly (`namespace`, optional `podSelector`). Agents that connect through tfy-proxy need no entry. | `[]`    |
-| `networkPolicy.components`            | Per-component allow-lists. Each entry selects pods by `name` (app.kubernetes.io/name) and sets ingress `rules` and optional `extraIngress`.                               | `{}`    |
+| `networkPolicy.enabled`                      | Create NetworkPolicies in the control-plane namespace                                                                                                                                                                                                 | `false` |
+| `networkPolicy.mode`                         | Policy model: "legacy" (same as earlier versions) or "perComponent" (per-component allow-lists from networkPolicy.components). Empty picks legacy.                                                                                                  | `""`    |
+| `networkPolicy.labels`                       | Extra labels on NetworkPolicy objects (merged with global.labels)                                                                                                                                                                                   | `{}`    |
+| `networkPolicy.annotations`                  | Extra annotations on NetworkPolicy objects (merged with global.annotations)                                                                                                                                                                         | `{}`    |
+| `networkPolicy.allowedIngressFrom`           | Legacy mode only: namespaces allowed to reach the release's pods. Omit `podSelector` to allow every pod in the namespace.                                                                                                                           | `[]`    |
+| `networkPolicy.extraIngress`                 | Legacy mode only: raw ingress rules for sources allowedIngressFrom cannot express (ipBlock, ports, matchExpressions). Has no effect unless allowedIngressFrom is set.                                                                               | `[]`    |
+| `networkPolicy.metricsFromNamespaces`        | Namespaces allowed to scrape each component's `metricsPorts` (`namespace`, optional `podSelector`). Empty blocks scraping from outside the release.                                                                                                 | `[]`    |
+| `networkPolicy.sidecarMetricsPorts`          | Extra TCP ports opened to metricsFromNamespaces on every component. Set when a mesh sidecar is scraped, e.g. [15020] for Istio.                                                                                                                     | `[]`    |
+| `networkPolicy.agentFromNamespaces`          | Namespaces of tfy-agents on this cluster that dial the control plane directly (`namespace`, optional `podSelector`). Agents that connect through tfy-proxy need no entry.                                                                           | `[]`    |
+| `networkPolicy.buildEgress.enabled`          | Carve build / buildkitd pods out of allow-all-egress and apply a restricted egress policy (perComponent mode only)                                                                                                                                  | `true`  |
+| `networkPolicy.buildEgress.deniedEgressCIDRs` | CIDRs subtracted from 0.0.0.0/0 and ::/0 for build egress. Defaults block private, CGNAT and link-local (including cloud metadata 169.254.0.0/16).                                                                                                  | see values.yaml |
+| `networkPolicy.buildEgress.kubernetesAPICidrs` | CIDRs of the Kubernetes API server. Argo workflow executors on tfy-build pods need this; leave empty only if the API is reachable on a public address. Example: `["10.0.0.1/32"]` or the EKS/GKE private endpoint range.                         | `[]`    |
+| `networkPolicy.buildEgress.extraEgress`      | Raw NetworkPolicyEgressRule entries appended to both build egress policies (private registry CIDRs, internal git, etc.)                                                                                                                             | `[]`    |
+| `networkPolicy.components`                   | Per-component allow-lists. Each entry selects pods by `name` (app.kubernetes.io/name) and sets ingress `rules` and optional `extraIngress`.                                                                                                         | `{}`    |
 
 ### Monitoring Config values
 
