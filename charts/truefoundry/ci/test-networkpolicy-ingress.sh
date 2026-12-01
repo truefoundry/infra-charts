@@ -20,18 +20,37 @@ helm() {
 
 fail=0
 
-# 1) networkPolicy.enabled renders default-deny-ingress, one ing-<component> per component and
-#    allow-all-egress, and no egress allow-lists
+# 1) networkPolicy.enabled renders default-deny-ingress, one ing-<component> per component,
+#    allow-all-egress (excluding build pods), and build egress policies by default
 if helm template tfy . -n truefoundry --set networkPolicy.enabled=true >"$TMP/default-np.yaml" 2>"$TMP/default-np.err"; then
   if python3 - "$TMP/default-np.yaml" <<'PY'
 import sys, yaml
-names = [d["metadata"]["name"] for d in yaml.safe_load_all(open(sys.argv[1])) if d and d.get("kind") == "NetworkPolicy"]
-egress = [n for n in names if "-np-egr-" in n or n.endswith(("-np-default-deny-egress", "-np-allow-dns"))]
+docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d.get("kind") == "NetworkPolicy"]
+names = [d["metadata"]["name"] for d in docs]
 assert any(n.endswith("-np-allow-all-egress") for n in names), names
 assert any(n.endswith("-np-default-deny-ingress") for n in names), names
 assert any("-np-ing-" in n for n in names), names
-assert not egress, f"egress policies rendered: {egress}"
-print(f"ok: allow-all-egress, {sum('-np-ing-' in n for n in names)} ingress policies, no egress allow-lists")
+assert any(n.endswith("-np-egr-tfy-build") for n in names), names
+assert any(n.endswith("-np-egr-tfy-buildkitd-service") for n in names), names
+allow_all = next(d for d in docs if d["metadata"]["name"].endswith("-np-allow-all-egress"))
+exprs = (allow_all["spec"]["podSelector"] or {}).get("matchExpressions") or []
+assert any(e.get("operator") == "NotIn" and set(e.get("values") or []) >= {"tfy-build", "tfy-buildkitd-service"} for e in exprs), exprs
+build = next(d for d in docs if d["metadata"]["name"].endswith("-np-egr-tfy-build"))
+rules = build["spec"]["egress"]
+assert any(any(p.get("port") == 53 for p in r.get("ports") or []) for r in rules), rules
+assert any(
+    any((t.get("podSelector") or {}).get("matchLabels", {}).get("app.kubernetes.io/name") == "servicefoundry-server"
+        for t in r.get("to") or [])
+    for r in rules
+), rules
+denied = []
+for r in rules:
+    for t in r.get("to") or []:
+        ib = t.get("ipBlock") or {}
+        if ib.get("cidr") == "0.0.0.0/0":
+            denied = ib.get("except") or []
+assert "10.0.0.0/8" in denied and "169.254.0.0/16" in denied, denied
+print(f"ok: allow-all-egress (build excluded), {sum('-np-ing-' in n for n in names)} ingress, build egress policies")
 PY
   then
     :
@@ -42,6 +61,27 @@ else
   echo "FAIL: networkPolicy.enabled=true must render"
   grep -v coalesce "$TMP/default-np.err" | head -5 || true
   fail=1
+fi
+
+# 1b) buildEgress.enabled=false restores allow-all egress for build pods and drops egr-* policies
+if helm template tfy . -n truefoundry --set networkPolicy.enabled=true \
+    --set networkPolicy.buildEgress.enabled=false >"$TMP/build-egr-off.yaml" 2>/dev/null; then
+  if python3 - "$TMP/build-egr-off.yaml" <<'PY'
+import sys, yaml
+docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d.get("kind") == "NetworkPolicy"]
+names = [d["metadata"]["name"] for d in docs]
+assert not any("-np-egr-" in n for n in names), names
+allow_all = next(d for d in docs if d["metadata"]["name"].endswith("-np-allow-all-egress"))
+assert not (allow_all["spec"]["podSelector"] or {}).get("matchExpressions"), allow_all["spec"]["podSelector"]
+print("ok: buildEgress.enabled=false keeps allow-all egress for all pods")
+PY
+  then
+    :
+  else
+    fail=1
+  fi
+else
+  echo "FAIL: buildEgress.enabled=false must render"; fail=1
 fi
 
 # 2) rendered call edges (service URLs in env / config, with real ports) are admitted by the
