@@ -22,6 +22,7 @@ spec:
         {{- include "tfy-workflow-admin.server.podLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "tfy-workflow-admin.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.tfyWorkflowAdmin.automountServiceAccountToken }}
       {{- with (include "truefoundry.podSecurityContext" (dict "local" .Values.tfyWorkflowAdmin.podSecurityContext "global" .Values.global.podSecurityContext)) }}
       securityContext:
         {{- . | nindent 8 }}
@@ -147,6 +148,7 @@ spec:
         {{- include "tfy-workflow-admin.scheduler.podLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "tfy-workflow-admin.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.tfyWorkflowAdmin.automountServiceAccountToken }}
       {{- with (include "truefoundry.podSecurityContext" (dict "local" .Values.tfyWorkflowAdmin.podSecurityContext "global" .Values.global.podSecurityContext)) }}
       securityContext:
         {{- . | nindent 8 }}
