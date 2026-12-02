@@ -208,13 +208,33 @@
 {{- end }}
 
 {{/*
+  TrueForge is installed for Build Agents (trueforge.enabled) or Ask TFY (tags.askTfy), matching the
+  dependency's condition and tags in Chart.yaml.
+  */}}
+{{- define "truefoundry.trueforgeInstalled" -}}
+{{- if or (index .Values "trueforge" "enabled") .Values.tags.askTfy -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+  Fail when tags.askTfy is on but trueforge.enabled is explicitly false: the condition beats the tag,
+  so Helm would skip TrueForge and leave Ask TFY without a server.
+  */}}
+{{- define "truefoundry.validateAskTfy" -}}
+{{- if and .Values.tags.askTfy (hasKey .Values.trueforge "enabled") (not .Values.trueforge.enabled) -}}
+{{- fail "tags.askTfy needs TrueForge, but trueforge.enabled: false stops it from being installed. Either unset trueforge.enabled OR set it to true OR set tags.askTfy to false" -}}
+{{- end -}}
+{{- end }}
+
+{{/*
   Fail when the TrueForge sandbox server would run on a ServiceAccount that does not exist: a name that
   differs from global.restrictedServiceAccount.name, or the restricted account while it is disabled.
   */}}
 {{- define "truefoundry.validateSandboxServiceAccount" -}}
 {{- $tf := .Values.trueforge | default dict -}}
 {{- $sa := dig "tfy-sandbox-server" "serviceAccount" dict $tf -}}
-{{- if and $tf.enabled (dig "truefoundry" "devSandboxServerEnabled" false $tf) (not $sa.create) $sa.name -}}
+{{- if and (eq (include "truefoundry.trueforgeInstalled" .) "true") (dig "truefoundry" "devSandboxServerEnabled" false $tf) (not $sa.create) $sa.name -}}
 {{- $restricted := .Values.global.restrictedServiceAccount | default dict -}}
 {{- $restrictedName := include "truefoundry.restrictedServiceAccountConfiguredName" . -}}
 {{- if and $restricted.enabled (ne $sa.name $restrictedName) -}}
@@ -799,6 +819,94 @@ both are empty or null) so callers can merge more keys without a YAML round-trip
 {{- end -}}
 
 {{/*
+True when networkPolicy.mode is perComponent and buildEgress is enabled. Build workflow
+pods (tfy-build) and the shared buildkitd StatefulSet are then carved out of allow-all-egress
+and get a restricted egress policy instead.
+*/}}
+{{- define "truefoundry.buildEgress.enabled" -}}
+{{- $be := .Values.networkPolicy.buildEgress | default dict -}}
+{{- if and .Values.networkPolicy.enabled (eq (include "truefoundry.networkPolicyMode" .) "perComponent") (dig "enabled" true $be) -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+Egress rules for build pods / buildkitd: DNS, optional control-plane peers, public IPv4/IPv6
+minus deniedEgressCIDRs, kubernetesAPICidrs, and extraEgress.
+Usage: include "truefoundry.buildEgressRules" (dict "context" . "component" "tfy-build")
+component is "tfy-build" or "tfy-buildkitd-service".
+*/}}
+{{- define "truefoundry.buildEgressRules" -}}
+{{- $root := .context -}}
+{{- $component := .component -}}
+{{- $instance := $root.Release.Name -}}
+{{- $be := $root.Values.networkPolicy.buildEgress | default dict -}}
+{{- $denied := $be.deniedEgressCIDRs | default list -}}
+{{- $deniedV4 := list -}}
+{{- $deniedV6 := list -}}
+{{- range $denied }}
+{{- if contains ":" . }}
+{{- $deniedV6 = append $deniedV6 . }}
+{{- else }}
+{{- $deniedV4 = append $deniedV4 . }}
+{{- end }}
+{{- end -}}
+# DNS (UDP + TCP 53) to any resolver
+- ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP
+{{- if eq $component "tfy-build" }}
+# Build status callback to servicefoundry-server
+- to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/instance: {{ $instance | quote }}
+          app.kubernetes.io/name: servicefoundry-server
+  ports:
+    - port: 3000
+      protocol: TCP
+# Shared BuildKit daemon (external buildkit path)
+- to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/instance: {{ $instance | quote }}
+          app.kubernetes.io/name: tfy-buildkitd-service
+  ports:
+    - port: 1234
+      protocol: TCP
+{{- end }}
+{{- range ($be.kubernetesAPICidrs | default list) }}
+# Kubernetes API (Argo workflow executors)
+- to:
+    - ipBlock:
+        cidr: {{ . | quote }}
+{{- end }}
+# Public IPv4 (registries, git, package mirrors); subtract deniedEgressCIDRs
+- to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        {{- with $deniedV4 }}
+        except:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+# Public IPv6 (emitted unconditionally so dual-stack AAAA answers are not silently denied)
+- to:
+    - ipBlock:
+        cidr: ::/0
+        {{- with $deniedV6 }}
+        except:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+{{- with ($be.extraEgress | default list) }}
+{{ toYaml . }}
+{{- end }}
+{{- end -}}
+
+{{/*
 Name the bundled Redis subchart gives its objects, mirroring common.names.fullname
 from the Bitnami chart so the master Service name stays in sync with it.
 */}}
@@ -888,4 +996,15 @@ Renders "true" or "".
 {{- else if (.Values.tags | default dict).llmGateway -}}
 true
 {{- end -}}
+{{- end -}}
+
+{{/*
+The port the tfy-llm-gateway subchart runs on: its `service.port`, which is the
+subchart's single port knob and drives its process, Service and probes alike.
+tfy-proxy dials that Service, so it derives the port from here instead of
+repeating the default.
+*/}}
+{{- define "truefoundry.llmGateway.port" -}}
+{{- $gw := index .Values "tfy-llm-gateway" | default dict -}}
+{{- ($gw.service | default dict).port | default 8787 -}}
 {{- end -}}
