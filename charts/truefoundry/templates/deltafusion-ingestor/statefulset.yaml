@@ -24,6 +24,7 @@ spec:
       imagePullSecrets:
         {{- include "deltafusion-ingestor.imagePullSecrets" . | nindent 8 }}
       serviceAccountName: {{ include "deltafusion-ingestor.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.deltaFusionIngestor.automountServiceAccountToken }}
       {{- with (include "truefoundry.podSecurityContext" (dict "local" .Values.deltaFusionIngestor.podSecurityContext "global" .Values.global.podSecurityContext)) }}
       securityContext:
         {{- . | nindent 8 }}
