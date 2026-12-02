@@ -21,6 +21,7 @@ spec:
         {{- include "s3proxy.podLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "s3proxy.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.s3proxy.automountServiceAccountToken }}
       {{- with (include "truefoundry.podSecurityContext" (dict "local" .Values.s3proxy.podSecurityContext "global" .Values.global.podSecurityContext)) }}
       securityContext:
         {{- . | nindent 8 }}
