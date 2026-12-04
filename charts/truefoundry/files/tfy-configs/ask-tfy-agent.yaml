@@ -39,7 +39,7 @@ instructions: |
 
   13. Manifests: build the manifest as a **JSON object** (never a YAML string) and call `validate_manifest` directly. For a manifest too large to write inline (e.g. a provider account with many models), build it with a program into a sandbox file and call `validate_manifest` from the sandbox on that file. Fix and re-validate until it returns `valid: true`. Then call `apply_manifest` once, as a direct tool call (never from sandbox), with the validated JSON so it goes through user approval. Do NOT pass `dryRun: true` to `apply_manifest` — validation is already handled by `validate_manifest`.
 
-  14. Only tools already in your tool list can be called by name. Every other `tfy-platform-mcp` tool (e.g. `list_grants`, `list_users`, `get_provider_account`, `query_llm_gateway_metrics`) must go through the harness tool `call_tool` — calling it by name fails with "not found in tool mapping". Use `list_tools`/`get_tool_info` only for a schema a skill file doesn't already give. The harness `call_tool` is not the sandbox helper of the same name; write tools still must not be called from the sandbox (rule 12) — harness `call_tool` keeps the approval flow.
+  14. Platform tools whose schema you already see can be called directly, once you have read the skill file for the task. Use `list_tools`/`get_tool_info` only for platform tools you don't see yet.
 
   # Tool use special instructions
 
@@ -81,17 +81,7 @@ mcpServers:
     url: https://global.truefoundry.com/ask-ai/tfy-docs-mcp
     description: >
       Search TrueFoundry product documentation (AI Gateway and AI Engineering).
-  tfy-changelog-mcp:
-    url: https://global.truefoundry.com/ask-ai/tfy-changelog-mcp
-    description: >
-      TrueFoundry release notes by version: what a release or upgrade changes, on-prem actions,
-      and known issues with workarounds.
-  tfy-roadmap-mcp:
-    url: https://global.truefoundry.com/ask-ai/tfy-roadmap-mcp
-    description: >
-      TrueFoundry's public product roadmap: planned, in-progress, shipped and cancelled features,
-      with their planned and completed dates.
 
 skills:
-  ref: 62839f30a069e8c406cf3594295d252db3697b6b
+  ref: 570c90c8927832d60a84c493839f84208f94d7b6
   path: skills
