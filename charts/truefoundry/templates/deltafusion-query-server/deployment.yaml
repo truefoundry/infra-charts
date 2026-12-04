@@ -23,7 +23,6 @@ spec:
         {{- include "deltafusion-query-server.podLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "deltafusion-query-server.serviceAccountName" . }}
-      automountServiceAccountToken: {{ .Values.deltaFusionQueryServer.automountServiceAccountToken }}
       {{- with (include "truefoundry.podSecurityContext" (dict "local" .Values.deltaFusionQueryServer.podSecurityContext "global" .Values.global.podSecurityContext)) }}
       securityContext:
         {{- . | nindent 8 }}
