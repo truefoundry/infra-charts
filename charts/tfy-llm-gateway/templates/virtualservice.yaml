@@ -1,6 +1,6 @@
 {{- if .Values.istio.virtualservice.enabled -}}
 {{- $serviceName := include "tfy-llm-gateway.fullname" . -}}
-{{- $servicePort := include "tfy-llm-gateway.port" . -}}
+{{- $servicePort := .Values.service.port -}}
 apiVersion: networking.istio.io/v1
 kind: VirtualService
 metadata:
@@ -31,7 +31,7 @@ spec:
     - destination:
         host: {{ include "tfy-llm-gateway.fullname" . }}.{{ include "global.namespace" . }}.svc.cluster.local
         port:
-          number: {{ $servicePort }}
+          number: {{ .Values.service.port }}
     {{- if .Values.istio.virtualservice.retries.enabled }}
     retries:
       attempts: {{ .Values.istio.virtualservice.retries.attempts }}
