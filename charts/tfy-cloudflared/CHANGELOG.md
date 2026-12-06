@@ -1,5 +1,11 @@
 ## Changelog
 
+### 0.6.1
+
+- Bumped default `cloudflared` image tag from `2026.3.0` to `2026.12.0` to clear Critical/High findings reported by grype (remaining High are debian base `libc6` / `libssl3`).
+- Switched default Caddy image from `public.ecr.aws/docker/library/caddy:2.6.3` to `tfy.jfrog.io/tfy-images/caddy:2.11.9-dev` (hardened internal image; grype shows 0 Critical / 0 High).
+- Set Caddy container `command: ["/usr/bin/caddy"]` and start `args` with `run` so pods work with both the old library image entrypoint and the new `/usr/bin/caddy` entrypoint (avoids `caddy caddy run`).
+
 ### 0.6.0
 
 - Added a NetworkPolicy for cloudflared (`cloudflared.networkPolicy.enabled`, default `true`). It pins cloudflared's in-cluster egress to the Caddy router (`caddy:80`) only, so a compromised or misconfigured tunnel cannot forward requests to any other pod on the cluster network. Ingress is restricted to the metrics port (which also serves the probes); scope the allowed sources with `cloudflared.networkPolicy.ingress.allowedFrom` (default: from anywhere). The policy renders on `cloudflared.networkPolicy.enabled` alone — the Caddy egress peer is the only rule gated on `caddy.enabled` — and is only enforced on clusters whose CNI supports NetworkPolicy (inert otherwise). This is the outbound counterpart to the Caddy ingress policy added in 0.5.0.

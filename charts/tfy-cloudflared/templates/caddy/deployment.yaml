@@ -24,8 +24,11 @@ spec:
         - name: caddy
           image: {{ include "tfy-cloudflared.caddyImage" . | quote }}
           imagePullPolicy: {{ .Values.caddy.image.pullPolicy }}
+          # Override entrypoint so both library/caddy (ENTRYPOINT ["caddy"]) and
+          # tfy-images/caddy (ENTRYPOINT ["/usr/bin/caddy"]) launch as `caddy run ...`.
+          command:
+            - /usr/bin/caddy
           args:
-            - caddy
             - run
             - --config
             - /etc/caddy/Caddyfile
