@@ -4,7 +4,7 @@
 
 - Bumped default `cloudflared` image tag from `2026.3.0` to `2026.12.0` to clear Critical/High findings reported by grype (remaining High are debian base `libc6` / `libssl3`).
 - Switched default Caddy image from `public.ecr.aws/docker/library/caddy:2.6.3` to `tfy.jfrog.io/tfy-images/caddy:2.11.9-dev` (hardened internal image; grype shows 0 Critical / 0 High).
-- Set Caddy container `command: ["caddy"]` and start `args` with `run` so pods work with both the old library image entrypoint and the new `/usr/bin/caddy` entrypoint (avoids `caddy caddy run`).
+- Set Caddy container `command: ["/usr/bin/caddy"]` and start `args` with `run` so pods work with both the old library image entrypoint and the new `/usr/bin/caddy` entrypoint (avoids `caddy caddy run`).
 
 ### 0.6.0
 
