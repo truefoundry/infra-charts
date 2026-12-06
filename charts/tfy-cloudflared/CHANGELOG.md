@@ -1,5 +1,10 @@
 ## Changelog
 
+### 0.6.1
+
+- Bumped default `cloudflared` image tag from `2026.3.0` to `2026.12.0` to clear Critical/High findings reported by grype (remaining High are debian base `libc6` / `libssl3`).
+- Bumped default Caddy image tag from `2.6.3` to `2.11.9` to clear Critical/High findings reported by grype (remaining findings are alpine base / Go dep CVEs with no cleaner public tag yet).
+
 ### 0.6.0
 
 - Added a NetworkPolicy for cloudflared (`cloudflared.networkPolicy.enabled`, default `true`). It pins cloudflared's in-cluster egress to the Caddy router (`caddy:80`) only, so a compromised or misconfigured tunnel cannot forward requests to any other pod on the cluster network. Ingress is restricted to the metrics port (which also serves the probes); scope the allowed sources with `cloudflared.networkPolicy.ingress.allowedFrom` (default: from anywhere). The policy renders on `cloudflared.networkPolicy.enabled` alone — the Caddy egress peer is the only rule gated on `caddy.enabled` — and is only enforced on clusters whose CNI supports NetworkPolicy (inert otherwise). This is the outbound counterpart to the Caddy ingress policy added in 0.5.0.
