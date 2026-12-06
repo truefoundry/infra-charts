@@ -3,7 +3,7 @@
 ### 0.6.1
 
 - Bumped default `cloudflared` image tag from `2026.3.0` to `2026.12.0` to clear Critical/High findings reported by grype (remaining High are debian base `libc6` / `libssl3`).
-- Bumped default Caddy image tag from `2.6.3` to `2.11.9` to clear Critical/High findings reported by grype (remaining findings are alpine base / Go dep CVEs with no cleaner public tag yet).
+- Switched default Caddy image from `public.ecr.aws/docker/library/caddy:2.6.3` to `tfy.jfrog.io/tfy-images/caddy:2.11.9-dev` (hardened internal image; grype shows 0 Critical / 0 High).
 
 ### 0.6.0
 
