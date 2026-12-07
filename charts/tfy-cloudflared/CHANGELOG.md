@@ -1,5 +1,9 @@
 ## Changelog
 
+### 0.6.2
+
+- Switched default cloudflared image from `tfy.jfrog.io/tfy-mirror/cloudflare/cloudflared:2026.12.0` to `tfy.jfrog.io/tfy-images/cloudflared:2026.11.2`.
+
 ### 0.6.1
 
 - Bumped default `cloudflared` image tag from `2026.3.0` to `2026.12.0` to clear Critical/High findings reported by grype (remaining High are debian base `libc6` / `libssl3`).
