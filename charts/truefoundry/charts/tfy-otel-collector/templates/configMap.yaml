@@ -1,10 +1,3 @@
-{{- /* Opt out with TFY_MEMORY_LIMITER_ENABLED=false (default: enabled). */}}
-{{- $memoryLimiterEnabled := true }}
-{{- if and .Values.env (hasKey .Values.env "TFY_MEMORY_LIMITER_ENABLED") }}
-  {{- if eq (lower (printf "%v" (index .Values.env "TFY_MEMORY_LIMITER_ENABLED"))) "false" }}
-    {{- $memoryLimiterEnabled = false }}
-  {{- end }}
-{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -88,8 +81,6 @@ data:
         deltafusion_ingestor_request_timeout: ${env:DELTAFUSION_INGESTOR_REQUEST_TIMEOUT:-60s}
         deltafusion_ingestor_request_max_retries: ${env:DELTAFUSION_INGESTOR_REQUEST_MAX_RETRIES:-2}
         deltafusion_ingestor_request_retry_interval: ${env:DELTAFUSION_INGESTOR_REQUEST_RETRY_INTERVAL:-10s}
-        deltafusion_ingestor_idle_conn_timeout: ${env:DELTAFUSION_INGESTOR_IDLE_CONN_TIMEOUT:-0s}
-        deltafusion_ingestor_disable_keep_alives: ${env:DELTAFUSION_INGESTOR_DISABLE_KEEP_ALIVES:-false}
         servicefoundry_base_url: ${env:SFY_SERVER_BASE_URL}
         servicefoundry_request_timeout: ${env:SFY_SERVER_REQUEST_TIMEOUT:-30s}
         servicefoundry_request_max_retries: ${env:SFY_SERVER_REQUEST_MAX_RETRIES:-2}
@@ -145,14 +136,6 @@ data:
       # Fan-out after shared processors so batch/filter/etc. run once.
       forward:
     processors:
-      # First in pipelines when TFY_MEMORY_LIMITER_ENABLED!=false (default enabled).
-      # limit_percentage uses cgroup/available memory (container-friendly); GOMEMLIMIT should be ~80% of pod limit.
-      {{- if $memoryLimiterEnabled }}
-      memory_limiter:
-        check_interval: 1s
-        limit_percentage: ${env:TFY_MEMORY_LIMITER_LIMIT_PERCENTAGE:-80}
-        spike_limit_percentage: ${env:TFY_MEMORY_LIMITER_SPIKE_LIMIT_PERCENTAGE:-20}
-      {{- end }}
       tfytelemetryprocessor: {}
       batch:
         timeout: 2s
@@ -271,7 +254,7 @@ data:
         # Shared ingest path — processors (incl. batch) run once, then forward fans out.
         traces:
           receivers: [otlp]
-          processors: [{{ if $memoryLimiterEnabled }}memory_limiter, {{ end }}tfytelemetryprocessor, resource, filter, groupbyattrs, transform, batch] # optional memory_limiter → tfytelemetryprocessor (per-tenant metrics, reads auth ctx before batch) → resource → filter → groupbyattrs → transform (defaults) → batch
+          processors: [tfytelemetryprocessor, resource, filter, groupbyattrs, transform, batch] # tfytelemetryprocessor (per-tenant metrics, reads auth ctx before batch) → resource → filter → groupbyattrs → transform (defaults) → batch
           exporters: [forward]
         traces/deltafusion:
           receivers: [forward]
@@ -282,6 +265,6 @@ data:
           exporters: [tfytracesexporter]
         metrics:
           receivers: [otlp]
-          processors: [{{ if $memoryLimiterEnabled }}memory_limiter, {{ end }}resource/metrics, transform/metrics, filter/metrics]
+          processors: [resource/metrics, transform/metrics, filter/metrics]
           exporters: [tfymetricsexporter]
 
