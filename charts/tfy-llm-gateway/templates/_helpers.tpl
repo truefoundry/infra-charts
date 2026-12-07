@@ -32,49 +32,6 @@ Expand the name of the chart.
 {{- end }}
 {{- end -}}
 
-{{/*
-  Projected SA token for control-plane Kubernetes IdP dual-auth.
-  Audience defaults to global.controlPlaneURL (must match IdP Allowed Audiences).
-  Installation identity is not in this JWT — set global.gatewayInstallationName → GATEWAY_INSTALLATION_NAME.
-*/}}
-{{- define "tfy-llm-gateway.controlPlaneSaToken.audience" -}}
-{{- $cfg := .Values.controlPlaneSaToken | default dict -}}
-{{- $aud := $cfg.audience | default "" -}}
-{{- if $aud -}}
-{{- $aud -}}
-{{- else -}}
-{{- .Values.global.controlPlaneURL | default "" -}}
-{{- end -}}
-{{- end -}}
-
-{{- define "tfy-llm-gateway.controlPlaneSaToken.enabled" -}}
-{{- $cfg := .Values.controlPlaneSaToken | default dict -}}
-{{- if and ($cfg.enabled | default false) (include "tfy-llm-gateway.controlPlaneSaToken.audience" .) -}}
-true
-{{- end -}}
-{{- end -}}
-
-{{- define "tfy-llm-gateway.controlPlaneSaToken.volume" -}}
-{{- if eq (include "tfy-llm-gateway.controlPlaneSaToken.enabled" .) "true" }}
-- name: tfy-control-plane-sa-token
-  projected:
-    sources:
-      - serviceAccountToken:
-          audience: {{ include "tfy-llm-gateway.controlPlaneSaToken.audience" . | quote }}
-          expirationSeconds: 3600
-          path: token
-{{- end }}
-{{- end -}}
-
-{{- define "tfy-llm-gateway.controlPlaneSaToken.volumeMount" -}}
-{{- if eq (include "tfy-llm-gateway.controlPlaneSaToken.enabled" .) "true" }}
-{{- $cfg := .Values.controlPlaneSaToken | default dict -}}
-- name: tfy-control-plane-sa-token
-  mountPath: {{ $cfg.mountPath | default "/var/run/secrets/tfy" }}
-  readOnly: true
-{{- end }}
-{{- end -}}
-
 
 {{- define "tfy-llm-gateway.name" -}}
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
@@ -385,7 +342,6 @@ app.kubernetes.io/instance: {{ .Release.Name }}
   Validate Redis and OTEL buffer configuration.
 */}}
 {{- define "tfy-llm-gateway.validate" -}}
-{{- include "tfy-llm-gateway.bootstrap.validate" . -}}
 {{- if and .Values.redis.enabled .Values.externalRedis.enabled -}}
 {{- fail "redis.enabled and externalRedis.enabled cannot both be true" -}}
 {{- end -}}
