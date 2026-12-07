@@ -9,7 +9,7 @@ global:
   ## @param global.controlPlaneChartVersion Control plane version
   controlPlaneChartVersion: "0.98.2"
   ## @param global.gatewayChartVersion Gateway version
-  gatewayChartVersion: "0.187.0"
+  gatewayChartVersion: "0.185.15"
   ## global.multitenant Multitenant configuration
   multitenant:
     ## @param global.multitenant.enabled Enable multitenant env injection
@@ -118,9 +118,9 @@ global:
       ## @param global.customCA.image.registry Registry override for the CA certificates initContainer image (defaults to global.image.registry)
       registry: ""
       ## @param global.customCA.image.repository Repository for the CA certificates initContainer image
-      repository: "tfy-images/alpine"
+      repository: "tfy-mirror/alpine"
       ## @param global.customCA.image.tag Tag for the CA certificates initContainer image
-      tag: "3.21.10"
+      tag: "3.21"
   ## global.mTLS mTLS certificate mounted into the gateway pod (and served by tfy-otel-buffer).
   ## Installed standalone, this chart's bootstrap job issues and renews the certificate, unless
   ## externalMtlsSecret supplies one. Under the truefoundry umbrella chart the parent sets
@@ -158,7 +158,7 @@ image:
   ## @param image.repository Image repository for tfyLLMGateway
   repository: tfy-private-images/tfy-llm-gateway
   ## @param image.tag Image tag for the tfyLLMGateway
-  tag: v0.187.0
+  tag: v0.185.15
 ## @param fullnameOverride Full name override for the tfy-llm-gateway
 fullnameOverride: ""
 ## @skip replicaCount Number of replicas
@@ -382,7 +382,7 @@ proxy:
     ## @param proxy.image.repository Repository for the proxy image
     repository: tfy-private-images/tfy-proxy
     ## @param proxy.image.tag Tag for the proxy image (defaults to the gateway image.tag when empty)
-    tag: "v0.187.3"
+    tag: "v0.185.11"
   ## @param proxy.resources [object] Resource requests/limits for the proxy container
   resources:
     requests:
@@ -514,6 +514,7 @@ rollout:
 env:
   TFY_API_KEY: ${k8s-secret/truefoundry-creds/TFY_API_KEY}
   TENANT_NAME: "{{ .Values.global.tenantName }}"
+  GATEWAY_INSTALLATION_NAME: "{{ .Values.global.gatewayInstallationName }}"
   CONTROL_PLANE_VERSION: "{{ .Values.global.controlPlaneChartVersion }}"
   GATEWAY_VERSION: "{{ .Values.global.gatewayChartVersion }}"
   CONTROL_PLANE_URL: "{{ .Values.global.controlPlaneURL }}"
@@ -522,7 +523,6 @@ env:
   TLS_MUTUAL: "{{ .Values.global.mTLS.enabled }}"
   TLS_DIR: /etc/tls/truefoundry
   TLS_MUTUAL_EXEMPT_PATHS: /,/health,/api/llm/health,/metrics
-  GATEWAY_INSTALLATION_NAME: '{{ .Values.global.gatewayInstallationName }}'
 ## serviceMonitor [object] Service monitor configuration
 serviceMonitor:
   ## @param serviceMonitor.enabled Enable service monitor
@@ -561,7 +561,7 @@ redis:
     ## @param redis.image.pullPolicy Image pull policy
     pullPolicy: IfNotPresent
     ## @param redis.image.repository Image repository
-    repository: tfy-images/bitnamilegacy/redis
+    repository: tfy-mirror/bitnamilegacy/redis
   ## redis.master Master configuration
   master:
     ## @param redis.master.extraFlags [array] Additional command line flags for Redis master
@@ -809,12 +809,3 @@ enableOtelBuffer: true
 ## @skip tfy-otel-buffer
 tfy-otel-buffer:
   additionalSinks: {}
-  ## Inbound OTLP HTTP connection rotation. Null for a key omits it and Vector keeps its default.
-  otelIn:
-    http:
-      keepalive:
-        maxConnectionAgeSecs: 10
-        maxConnectionAgeJitterFactor: 0.1
-  forward:
-    ## Send Connection: close on every control-plane export
-    closeConnection: true
