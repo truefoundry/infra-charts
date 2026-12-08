@@ -52,7 +52,7 @@ compute-plane clusters is not covered.
   `networkPolicy.extraIngress` rules), and egress is open.
 - **`perComponent`**: one ingress allow-list per entry in `networkPolicy.components`. Egress stays
   open for most pods; image-build pods (`tfy-build`, `tfy-buildkitd-service`) use
-  `networkPolicy.buildEgress` instead (on by default). The rest of this section describes this mode.
+  `networkPolicy.buildEgress` instead when it is enabled (off by default). The rest of this section describes this mode.
 
 An empty `mode` (the default) means `legacy`, so existing installs keep their policies.
 
@@ -82,8 +82,8 @@ networkPolicy:
 | `default-deny-ingress` | `networkPolicy.enabled` | Deny all ingress to the release's pods |
 | `ing-<component>` | `networkPolicy.enabled` | Ingress allow-list for one component |
 | `allow-all-egress` | `networkPolicy.enabled` | Keep egress open for non-build pods (excludes `tfy-build` / `tfy-buildkitd-service` when `buildEgress.enabled`) |
-| `egr-tfy-build` | `buildEgress.enabled` (default) | Restricted egress for Argo/Job build pods |
-| `egr-tfy-buildkitd-service` | `buildEgress.enabled` (default) | Restricted egress for the shared BuildKit daemon |
+| `egr-tfy-build` | `buildEgress.enabled` | Restricted egress for Argo/Job build pods |
+| `egr-tfy-buildkitd-service` | `buildEgress.enabled` | Restricted egress for the shared BuildKit daemon |
 
 ### Enable
 
@@ -93,8 +93,10 @@ networkPolicy:
   mode: perComponent
   metricsFromNamespaces:
     - namespace: prometheus
-  # Argo workflow executors need the API server. Set your apiserver VIP/CIDR when it is private:
+  # Optional: restrict build pod egress. Argo workflow executors need the API server, so set your
+  # apiserver VIP/CIDR when it is private:
   # buildEgress:
+  #   enabled: true
   #   kubernetesAPICidrs:
   #     - 10.0.0.1/32
 ```
@@ -107,14 +109,15 @@ production.
 
 ### Build egress
 
-With `mode: perComponent` and `buildEgress.enabled: true` (the default), build workflow/Job pods and
+`buildEgress` is off by default, so build pods stay on `allow-all-egress` like every other pod.
+With `mode: perComponent` and `buildEgress.enabled: true`, build workflow/Job pods and
 `tfy-buildkitd-service` cannot reach private, CGNAT, or link-local addresses (including cloud
 metadata at `169.254.0.0/16`). Public registries and the internet remain allowed. `tfy-build` may
 still call DNS, `servicefoundry-server:3000` (status callback), and `tfy-buildkitd-service:1234`.
 
 Set `buildEgress.kubernetesAPICidrs` to your Kubernetes API address when Argo runs builds (executors
 must reach the apiserver). Use `buildEgress.extraEgress` for a private registry or internal git.
-Set `buildEgress.enabled: false` to put build pods back on allow-all egress.
+Enabling it without `kubernetesAPICidrs` on a cluster with a private apiserver breaks Argo builds.
 
 ### Per-component rules
 
@@ -764,7 +767,7 @@ trueforge:
 | `networkPolicy.metricsFromNamespaces`          | Namespaces allowed to scrape each component's `metricsPorts` (`namespace`, optional `podSelector`). Empty blocks scraping from outside the release.                                                                    | `[]`    |
 | `networkPolicy.sidecarMetricsPorts`            | Extra TCP ports opened to metricsFromNamespaces on every component. Set when a mesh sidecar is scraped, e.g. [15020] for Istio.                                                                                        | `[]`    |
 | `networkPolicy.agentFromNamespaces`            | Namespaces of tfy-agents on this cluster that dial the control plane directly (`namespace`, optional `podSelector`). Agents that connect through tfy-proxy need no entry.                                              | `[]`    |
-| `networkPolicy.buildEgress.enabled`            | Carve build / buildkitd pods out of allow-all-egress and apply a restricted egress policy (perComponent mode only)                                                                                                     | `true`  |
+| `networkPolicy.buildEgress.enabled`            | Carve build / buildkitd pods out of allow-all-egress and apply a restricted egress policy (perComponent mode only)                                                                                                     | `false` |
 | `networkPolicy.buildEgress.deniedEgressCIDRs`  | CIDRs subtracted from 0.0.0.0/0 and ::/0 for build egress. Defaults block private, CGNAT and link-local (including cloud metadata 169.254.0.0/16).                                                                     | `[]`    |
 | `networkPolicy.buildEgress.kubernetesAPICidrs` | CIDRs of the Kubernetes API server. Argo workflow executors on tfy-build pods need this; leave empty only if the API is reachable on a public address. Example: ["10.0.0.1/32"] or the EKS/GKE private endpoint range. | `[]`    |
 | `networkPolicy.buildEgress.extraEgress`        | Raw NetworkPolicyEgressRule entries appended to both build egress policies (private registry CIDRs, internal git, etc.)                                                                                                | `[]`    |
