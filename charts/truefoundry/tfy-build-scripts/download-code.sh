@@ -54,6 +54,8 @@ elif [[ $BUILD_TYPE == "bitbucket" ]]; then
     GIT_REF=$(echo "$BUILD_SOURCE" | jq -r '.ref')
 
     git config --global url."https://bitbucket.org/".insteadOf git@bitbucket.org:
+    # Bitbucket Cloud is moving SSH to ssh.bitbucket.org; rewrite it too so submodules clone over HTTPS
+    git config --global --add url."https://bitbucket.org/".insteadOf git@ssh.bitbucket.org:
     git config --global url."https://".insteadOf git://
     git lfs install
 
