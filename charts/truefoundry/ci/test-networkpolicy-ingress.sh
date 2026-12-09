@@ -21,9 +21,8 @@ helm() {
 fail=0
 
 # 1) networkPolicy.enabled renders default-deny-ingress, one ing-<component> per component,
-#    allow-all-egress (excluding build pods), and build egress policies when buildEgress.enabled=true
-if helm template tfy . -n truefoundry --set networkPolicy.enabled=true \
-    --set networkPolicy.buildEgress.enabled=true >"$TMP/default-np.yaml" 2>"$TMP/default-np.err"; then
+#    allow-all-egress (excluding build pods), and build egress policies by default
+if helm template tfy . -n truefoundry --set networkPolicy.enabled=true >"$TMP/default-np.yaml" 2>"$TMP/default-np.err"; then
   if python3 - "$TMP/default-np.yaml" <<'PY'
 import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d.get("kind") == "NetworkPolicy"]
@@ -64,8 +63,9 @@ else
   fail=1
 fi
 
-# 1b) buildEgress is off by default: allow-all egress covers build pods and no egr-* policies render
-if helm template tfy . -n truefoundry --set networkPolicy.enabled=true >"$TMP/build-egr-off.yaml" 2>/dev/null; then
+# 1b) buildEgress.enabled=false restores allow-all egress for build pods and drops egr-* policies
+if helm template tfy . -n truefoundry --set networkPolicy.enabled=true \
+    --set networkPolicy.buildEgress.enabled=false >"$TMP/build-egr-off.yaml" 2>/dev/null; then
   if python3 - "$TMP/build-egr-off.yaml" <<'PY'
 import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d.get("kind") == "NetworkPolicy"]
@@ -73,7 +73,7 @@ names = [d["metadata"]["name"] for d in docs]
 assert not any("-np-egr-" in n for n in names), names
 allow_all = next(d for d in docs if d["metadata"]["name"].endswith("-np-allow-all-egress"))
 assert not (allow_all["spec"]["podSelector"] or {}).get("matchExpressions"), allow_all["spec"]["podSelector"]
-print("ok: buildEgress off by default keeps allow-all egress for all pods")
+print("ok: buildEgress.enabled=false keeps allow-all egress for all pods")
 PY
   then
     :
@@ -81,7 +81,7 @@ PY
     fail=1
   fi
 else
-  echo "FAIL: networkPolicy.enabled=true (default buildEgress) must render"; fail=1
+  echo "FAIL: buildEgress.enabled=false must render"; fail=1
 fi
 
 # 2) rendered call edges (service URLs in env / config, with real ports) are admitted by the
