@@ -825,7 +825,7 @@ and get a restricted egress policy instead.
 */}}
 {{- define "truefoundry.buildEgress.enabled" -}}
 {{- $be := .Values.networkPolicy.buildEgress | default dict -}}
-{{- if and .Values.networkPolicy.enabled (eq (include "truefoundry.networkPolicyMode" .) "perComponent") (dig "enabled" true $be) -}}
+{{- if and .Values.networkPolicy.enabled (eq (include "truefoundry.networkPolicyMode" .) "perComponent") (dig "enabled" false $be) -}}
 true
 {{- else -}}
 false
