@@ -218,14 +218,6 @@ Expand the name of the chart.
 - name: MULTITENANT
   value: "true"
 {{- end }}
-- name: K8S_SERVICE_ACCOUNT_NAME
-  valueFrom:
-    fieldRef:
-      fieldPath: spec.serviceAccountName
-- name: MLFOUNDRY_WIF_K8S_NAMESPACE
-  valueFrom:
-    fieldRef:
-      fieldPath: metadata.namespace
 {{- end }}
 
 {{/*
@@ -243,42 +235,42 @@ Resource Tier
 {{- else if eq $tier "small" -}}
 1
 {{- else if eq $tier "medium" -}}
-3
+2
 {{- else if eq $tier "large" -}}
-5
+3
 {{- end }}
 {{- end }}
 
 {{- define "mlfoundry-server.defaultResources.small" }}
 requests:
   cpu: 100m
-  memory: 512Mi
+  memory: 300Mi
   ephemeral-storage: 128Mi
 limits:
   cpu: 200m
-  memory: 1024Mi
+  memory: 500Mi
   ephemeral-storage: 256Mi
 {{- end }}
 
 {{- define "mlfoundry-server.defaultResources.medium" }}
 requests:
   cpu: 200m
-  memory: 1024Mi
+  memory: 400Mi
   ephemeral-storage: 128Mi
 limits:
   cpu: 400m
-  memory: 2048Mi
+  memory: 600Mi
   ephemeral-storage: 256Mi
 {{- end }}
 
 {{- define "mlfoundry-server.defaultResources.large" }}
 requests:
   cpu: 600m
-  memory: 1536Mi
+  memory: 500Mi
   ephemeral-storage: 128Mi
 limits:
   cpu: 1200m
-  memory: 3072Mi
+  memory: 700Mi
   ephemeral-storage: 256Mi
 {{- end }}
 
