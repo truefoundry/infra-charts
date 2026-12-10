@@ -44,7 +44,9 @@ fi
 # And then when calling tfy build, we pass it in quotes so that bash will take care of correctly quoting it
 # Do not run BUILD_CONFIG through an unquoted command substitution. `echo $BUILD_CONFIG`
 # performs pathname expansion, so a source filename can become part of the evaluated command.
+set -f
 eval "BUILD_CONFIG_CORRECTED=$BUILD_CONFIG"
+set +f
 build_secrets=$(echo "$TFY_BUILD_SECRETS" | jq -r '.[] | "--secret id=" + .id + ",src=/truefoundry-build-secrets/" + .id')
 
 start_time=$(date +%s)
