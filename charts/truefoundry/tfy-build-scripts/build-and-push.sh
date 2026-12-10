@@ -42,7 +42,9 @@ fi
 
 # Here we are eval-ing because BUILD_CONFIG is already shlex quoted, so by eval-ing first we want to shlex unquote it
 # And then when calling tfy build, we pass it in quotes so that bash will take care of correctly quoting it
-eval "BUILD_CONFIG_CORRECTED=$(echo $BUILD_CONFIG)"
+# Do not run BUILD_CONFIG through an unquoted command substitution. `echo $BUILD_CONFIG`
+# performs pathname expansion, so a source filename can become part of the evaluated command.
+eval "BUILD_CONFIG_CORRECTED=$BUILD_CONFIG"
 build_secrets=$(echo "$TFY_BUILD_SECRETS" | jq -r '.[] | "--secret id=" + .id + ",src=/truefoundry-build-secrets/" + .id')
 
 start_time=$(date +%s)
