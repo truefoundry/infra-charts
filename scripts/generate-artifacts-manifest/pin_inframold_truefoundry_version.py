@@ -200,8 +200,11 @@ def collect_mismatches(
     root: Path,
     version: str,
     image_urls: list[str],
+    image_entries: list[dict] | None = None,
 ) -> list[str]:
     problems: list[str] = []
+    if image_entries is None:
+        image_entries = read_truefoundry_images(root)[1]
     expected_sfy = None
     for url in image_urls:
         if "servicefoundry-server:" in url:
@@ -248,16 +251,28 @@ def collect_mismatches(
                 f"charts/truefoundry/artifacts-manifest.json "
                 f"(manifest has {len(got_images)}, truefoundry chart has {len(image_urls)})"
             )
-        if expected_sfy:
-            top_level = {
-                i.get("details", {}).get("registryURL")
-                for i in manifest
-                if i.get("type") == "image"
-            }
-            if expected_sfy not in top_level and expected_sfy not in got_images:
+        # Every truefoundry image needs its own top-level image row (that is
+        # what upload_artifacts.py mirrors), with the platforms the truefoundry
+        # chart's manifest records for it.
+        top_rows = {
+            i.get("details", {}).get("registryURL"): i.get("details", {})
+            for i in manifest
+            if i.get("type") == "image"
+        }
+        top_level = set(top_rows)
+        for entry in image_entries:
+            url = entry.get("details", {}).get("registryURL")
+            want_platforms = entry.get("details", {}).get("platforms") or []
+            if url not in top_rows:
                 problems.append(
-                    f"{manifest_path.relative_to(root)}: missing {expected_sfy}"
+                    f"{manifest_path.relative_to(root)}: no image row for {url}"
                 )
+            elif want_platforms and top_rows[url].get("platforms") != want_platforms:
+                problems.append(
+                    f"{manifest_path.relative_to(root)}: platforms for {url} differ "
+                    f"from charts/truefoundry/artifacts-manifest.json"
+                )
+        if expected_sfy:
             # Fail loudly if a different servicefoundry-server tag is present
             for url in top_level | set(got_images):
                 if isinstance(url, str) and "servicefoundry-server:" in url and url != expected_sfy:
@@ -300,10 +315,10 @@ def main() -> int:
         print(f"error: refusing version {version!r}", file=sys.stderr)
         return 1
 
-    image_urls, _ = read_truefoundry_images(root)
+    image_urls, image_entries = read_truefoundry_images(root)
 
     if args.check:
-        problems = collect_mismatches(root, version, image_urls)
+        problems = collect_mismatches(root, version, image_urls, image_entries)
         if problems:
             print(
                 f"inframold is not pinned to truefoundry {version}:",
@@ -324,7 +339,7 @@ def main() -> int:
         print(f"already pinned to truefoundry {version}")
 
     # Re-check after apply so CI can rely on a single script
-    problems = collect_mismatches(root, version, image_urls)
+    problems = collect_mismatches(root, version, image_urls, image_entries)
     if problems:
         print("error: pin completed but verification failed:", file=sys.stderr)
         for problem in problems:
