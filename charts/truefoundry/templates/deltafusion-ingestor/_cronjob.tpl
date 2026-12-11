@@ -23,9 +23,9 @@ spec:
   jobTemplate:
     metadata:
       labels:
-        {{- include "deltafusion-compaction.cronJobLabels" . | nindent 8 }}
+        {{- include "deltafusion-compaction.jobLabels" . | nindent 8 }}
       annotations:
-        {{- include "deltafusion-compaction.cronJobAnnotations" . | nindent 8 }}
+        {{- include "deltafusion-compaction.jobAnnotations" . | nindent 8 }}
     spec:
       backoffLimit: {{ .Values.deltaFusionCompaction.backoffLimit }}
       activeDeadlineSeconds: {{ .Values.deltaFusionCompaction.activeDeadlineSeconds }}
@@ -96,6 +96,29 @@ spec:
             {{- if .Values.deltaFusionCompaction.tolerations }}
             {{- .Values.deltaFusionCompaction.tolerations | toYaml | nindent 12 }}
             {{- end }}
+{{- end }}
+
+{{/*
+  Job Labels - labels for the Jobs spawned by the compaction CronJob (jobTemplate.metadata).
+  Same as cronJobLabels but without app.kubernetes.io/instance, so that Argo CD does not
+  track spawned Jobs as part of the application. A failed compaction Job (e.g. exit code 8:
+  some tables failed) would otherwise mark the application as failed/degraded.
+  */}}
+{{- define "deltafusion-compaction.jobLabels" -}}
+{{- $jobLabels := include "deltafusion-compaction.cronJobLabels" . | fromYaml }}
+{{- $_ := unset $jobLabels "app.kubernetes.io/instance" }}
+{{- toYaml $jobLabels }}
+{{- end }}
+
+{{/*
+  Job Annotations - annotations for the Jobs spawned by the compaction CronJob (jobTemplate.metadata).
+  Same as cronJobAnnotations plus Argo CD IgnoreExtraneous, so spawned Jobs never affect the
+  sync status of the application.
+  */}}
+{{- define "deltafusion-compaction.jobAnnotations" -}}
+{{- $jobAnnotations := include "deltafusion-compaction.cronJobAnnotations" . | fromYaml }}
+{{- $_ := set $jobAnnotations "argocd.argoproj.io/compare-options" "IgnoreExtraneous" }}
+{{- toYaml $jobAnnotations }}
 {{- end }}
 
 {{/*
