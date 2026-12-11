@@ -201,6 +201,17 @@ def sync_artifacts_manifest(
     return True
 
 
+def _platform_set(platforms: list | None) -> set[tuple]:
+    """Platforms as an order-insensitive set: the generator lists them in
+    whatever order the registry returns, so [amd64, arm64] and
+    [arm64, amd64] are the same image."""
+    return {
+        tuple(sorted((k, str(v)) for k, v in p.items()))
+        for p in (platforms or [])
+        if isinstance(p, dict)
+    }
+
+
 def collect_mismatches(
     root: Path,
     version: str,
@@ -272,7 +283,9 @@ def collect_mismatches(
                 problems.append(
                     f"{manifest_path.relative_to(root)}: no image row for {url}"
                 )
-            elif want_platforms and top_rows[url].get("platforms") != want_platforms:
+            elif want_platforms and _platform_set(top_rows[url].get("platforms")) != _platform_set(
+                want_platforms
+            ):
                 problems.append(
                     f"{manifest_path.relative_to(root)}: platforms for {url} differ "
                     f"from charts/truefoundry/artifacts-manifest.json"

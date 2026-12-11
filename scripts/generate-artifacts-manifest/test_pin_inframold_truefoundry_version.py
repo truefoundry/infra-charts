@@ -225,6 +225,33 @@ class PinInframoldTests(unittest.TestCase):
             problems = pin.collect_mismatches(root, "0.188.11", pin.read_truefoundry_images(root)[0])
             self.assertTrue(any(f"platforms for {ml}" in p for p in problems), problems)
 
+    def test_check_ignores_platform_order(self) -> None:
+        # An image row kept from before the pin can list the same platforms
+        # in a different order; that is not a mismatch.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _scaffold(root, tf_version="0.180.7", infra_version="0.180.0", sfy_tag="v0.180.5")
+            tf_path = root / "charts" / "truefoundry" / "artifacts-manifest.json"
+            tf = json.loads(tf_path.read_text())
+            for i in tf:
+                if i.get("type") == "image":
+                    i["details"]["platforms"] = [
+                        {"os": "linux", "architecture": "arm64"},
+                        {"os": "linux", "architecture": "amd64"},
+                    ]
+            _write(tf_path, tf)
+            pin.apply(root, "0.180.7")
+            path, manifest = self._pinned_manifest(root)
+            for i in manifest:
+                if i.get("type") == "image" and "tfy-private-images" in i["details"]["registryURL"]:
+                    i["details"]["platforms"] = [
+                        {"os": "linux", "architecture": "amd64"},
+                        {"os": "linux", "architecture": "arm64"},
+                    ]
+            _write(path, manifest)
+            problems = pin.collect_mismatches(root, "0.180.7", pin.read_truefoundry_images(root)[0])
+            self.assertEqual(problems, [])
+
 
 if __name__ == "__main__":
     unittest.main()
