@@ -175,6 +175,56 @@ class PinInframoldTests(unittest.TestCase):
                 urls,
             )
 
+    def _pinned_manifest(self, root: Path) -> tuple[Path, list]:
+        path = root / "charts" / "tfy-k8s-generic-inframold" / "artifacts-manifest.json"
+        return path, json.loads(path.read_text())
+
+    def test_check_catches_missing_image_row(self) -> None:
+        # The image is still on the helm entry, but its top-level row (what
+        # upload_artifacts.py mirrors) is gone.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _scaffold(root, tf_version="0.188.11", infra_version="0.185.38", sfy_tag="v0.188.8")
+            pin.apply(root, "0.188.11")
+            path, manifest = self._pinned_manifest(root)
+            sfy = "tfy.jfrog.io/tfy-private-images/servicefoundry-server:v0.188.8"
+            manifest = [
+                i for i in manifest
+                if not (i.get("type") == "image" and i["details"]["registryURL"] == sfy)
+            ]
+            _write(path, manifest)
+            problems = pin.collect_mismatches(root, "0.188.11", pin.read_truefoundry_images(root)[0])
+            self.assertTrue(any(f"no image row for {sfy}" in p for p in problems), problems)
+
+    def test_check_catches_missing_row_for_any_image(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _scaffold(root, tf_version="0.188.11", infra_version="0.185.38", sfy_tag="v0.188.8")
+            pin.apply(root, "0.188.11")
+            path, manifest = self._pinned_manifest(root)
+            ml = "tfy.jfrog.io/tfy-private-images/mlfoundry-server:v0.188.8"
+            manifest = [
+                i for i in manifest
+                if not (i.get("type") == "image" and i["details"]["registryURL"] == ml)
+            ]
+            _write(path, manifest)
+            problems = pin.collect_mismatches(root, "0.188.11", pin.read_truefoundry_images(root)[0])
+            self.assertTrue(any(f"no image row for {ml}" in p for p in problems), problems)
+
+    def test_check_catches_wrong_platforms(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _scaffold(root, tf_version="0.188.11", infra_version="0.185.38", sfy_tag="v0.188.8")
+            pin.apply(root, "0.188.11")
+            path, manifest = self._pinned_manifest(root)
+            ml = "tfy.jfrog.io/tfy-private-images/mlfoundry-server:v0.188.8"
+            for i in manifest:
+                if i.get("type") == "image" and i["details"]["registryURL"] == ml:
+                    i["details"]["platforms"] = []
+            _write(path, manifest)
+            problems = pin.collect_mismatches(root, "0.188.11", pin.read_truefoundry_images(root)[0])
+            self.assertTrue(any(f"platforms for {ml}" in p for p in problems), problems)
+
 
 if __name__ == "__main__":
     unittest.main()
