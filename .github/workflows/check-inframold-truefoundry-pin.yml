@@ -1,0 +1,58 @@
+# Guarantees that on every release/truefoundry-X.Y.Z branch (and PRs into
+# one), inframold's truefoundry targetRevision + artifacts-manifest images
+# match the truefoundry chart version on that branch.
+#
+# Release branches are cut from main, which carries main's own inframold pin.
+# helm-charts' release-public-truefoundry.yaml runs
+# scripts/generate-artifacts-manifest/pin_inframold_truefoundry_version.py on
+# the copy PR to re-pin inframold to the release; this check fails the PR (or
+# the push) if that did not happen. Airgap/upgrade tooling reads inframold
+# artifacts-manifest.json from the release ref, so a wrong pin ships the
+# wrong control-plane images.
+#
+# main is NOT checked: its inframold pin is set by the inframold publish PRs
+# and is expected to differ from main's charts/truefoundry version.
+name: Check inframold truefoundry pin
+
+on:
+  pull_request:
+    branches:
+      - "release/truefoundry-[0-9]*"
+      - main
+  push:
+    branches:
+      - "release/truefoundry-[0-9]*"
+
+jobs:
+  check-pin:
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref_name, 'release/truefoundry-')) ||
+      (github.event_name == 'pull_request' && startsWith(github.base_ref, 'release/truefoundry-'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Verify inframold is pinned to this branch's truefoundry version
+        run: |
+          python3 scripts/generate-artifacts-manifest/pin_inframold_truefoundry_version.py --check
+
+  test-pin-script:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Unit tests
+        working-directory: scripts/generate-artifacts-manifest
+        run: python3 -m unittest -v test_pin_inframold_truefoundry_version
