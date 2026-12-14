@@ -23,7 +23,6 @@ spec:
         {{- . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "bootstrap.serviceAccountName" . }}
-      automountServiceAccountToken: {{ .Values.truefoundryBootstrap.automountServiceAccountToken }}
       containers:
       - name: truefoundry-bootstrap-job
         {{- with (include "truefoundry.containerSecurityContext" (dict "local" .Values.truefoundryBootstrap.securityContext "global" .Values.global.containerSecurityContext)) }}
