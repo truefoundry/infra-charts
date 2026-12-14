@@ -28,7 +28,6 @@ spec:
         {{- include "servicefoundry-server.podLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "servicefoundry-server.serviceAccountName" . }}
-      automountServiceAccountToken: {{ .Values.servicefoundryServer.automountServiceAccountToken }}
       {{- with (include "truefoundry.podSecurityContext" (dict "local" .Values.servicefoundryServer.podSecurityContext "global" .Values.global.podSecurityContext)) }}
       securityContext:
         {{- . | nindent 8 }}

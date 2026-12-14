@@ -6,24 +6,7 @@
 {{- $_ := set $grpc "tls" $tls }}
 {{- $_ := set $http "tls" $tls }}
 {{- end }}
-{{- $otelInHttpKeepalive := (((.Values.otelIn).http).keepalive) | default dict }}
-{{- if or (hasKey $otelInHttpKeepalive "maxConnectionAgeSecs") (hasKey $otelInHttpKeepalive "maxConnectionAgeJitterFactor") }}
-{{- $keepalive := dict }}
-{{- if and (hasKey $otelInHttpKeepalive "maxConnectionAgeSecs") (not (kindIs "invalid" $otelInHttpKeepalive.maxConnectionAgeSecs)) }}
-{{- $_ := set $keepalive "max_connection_age_secs" $otelInHttpKeepalive.maxConnectionAgeSecs }}
-{{- end }}
-{{- if and (hasKey $otelInHttpKeepalive "maxConnectionAgeJitterFactor") (not (kindIs "invalid" $otelInHttpKeepalive.maxConnectionAgeJitterFactor)) }}
-{{- $_ := set $keepalive "max_connection_age_jitter_factor" $otelInHttpKeepalive.maxConnectionAgeJitterFactor }}
-{{- end }}
-{{- if $keepalive }}
-{{- $_ := set $http "keepalive" $keepalive }}
-{{- end }}
-{{- end }}
 {{- $forward := .Values.forward }}
-{{- $forwardHeaders := dict "Authorization" "Bearer SECRET[tfy.TFY_API_KEY]" "Tfy-Service-Name" "tfy-llm-gateway" }}
-{{- if $forward.closeConnection }}
-{{- $_ := set $forwardHeaders "Connection" "close" }}
-{{- end }}
 {{- $batch := dict }}
 {{- range $key, $field := dict "maxBytes" "max_bytes" "maxEvents" "max_events" "timeoutSecs" "timeout_secs" }}
 {{- if and (hasKey $forward.batch $key) (not (kindIs "invalid" (index $forward.batch $key))) }}
@@ -42,7 +25,7 @@
     "timeout_secs" $forward.timeoutSecs
     "retry_initial_backoff_secs" $forward.retryInitialBackoffSecs
     "retry_max_duration_secs" $forward.retryMaxDurationSecs
-    "headers" $forwardHeaders)
+    "headers" (dict "Authorization" "Bearer SECRET[tfy.TFY_API_KEY]" "Tfy-Service-Name" "tfy-llm-gateway"))
 }}
 {{- if $batch }}
 {{- $_ := set $protocol "batch" $batch }}
