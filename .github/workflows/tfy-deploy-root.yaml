@@ -1,0 +1,82 @@
+name: Deploy kernel-dev root helm apps (root / kernel-dev)
+on:
+  push:
+    branches:
+      - main
+    # Helm apps only (no image build): ordinary chart commits must not redeploy.
+    paths:
+      - 'kernel-dev-root/**'
+      - '.github/workflows/tfy-deploy-root.yaml'
+      - '.github/actions/truefoundry-wif/**'
+  workflow_dispatch:
+
+# Never run two applies against the same workspace at once, never cancel one midway.
+concurrency:
+  group: tfy-deploy-root
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on:
+      group: large-runner-group
+      labels: 'gh-large-linux-2c.'
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # OIDC token for the Join tailnet step and TrueFoundry WIF
+    env:
+      DEPLOYMENT_DIR: kernel-dev-root
+      TFY_HOST: https://root.kernel-dev-ctl-aws-euwest1.internal.tfy.dev
+      WORKSPACE_FQN: int-kernel-dev-ctl-aws-euw1:truefoundry
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+
+      - name: Install truefoundry
+        run: pipx install --pip-args=--pre truefoundry
+
+      - name: Join tailnet
+        # root.kernel-dev-ctl-aws-euwest1.internal.tfy.dev resolves only to a
+        # tailnet IP, so the runner must join before the WIF exchange and tfy
+        # deploy can reach it. Workload identity federation: GitHub signs a
+        # token for this repo's main branch, Tailscale exchanges it. No secret.
+        # The TS_CI_* variables authorize nothing on their own.
+        # Onboarding notes: truefoundry/tailscale-platform terraform/README.md.
+        uses: tailscale/github-action@306e68a486fd2350f2bfc3b19fcd143891a4a2d8 # v4.1.2
+        with:
+          oauth-client-id: ${{ vars.TS_CI_APPLY_CLIENT_ID }}
+          audience: ${{ vars.TS_CI_APPLY_AUDIENCE }}
+          tags: tag:ci-internal
+          hostname: gh-${{ github.event.repository.name }}-${{ github.run_id }}
+
+      - name: Authenticate to TrueFoundry
+        uses: ./.github/actions/truefoundry-wif
+        with:
+          control-plane: https://root.kernel-dev-ctl-aws-euwest1.internal.tfy.dev
+          tenant: kernel-dev
+          audience: kernel-dev
+          virtual-account: tfy-infra-charts-wif
+
+      - name: Deploy helm apps to workspace
+        # Helm apps have no image block, so there is nothing to patch.
+        # Every app is attempted; the step fails at the end if any deploy failed.
+        run: |
+          shopt -s nullglob
+          files=("${DEPLOYMENT_DIR}"/*.yaml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No manifests found in ${DEPLOYMENT_DIR}"
+            exit 1
+          fi
+          failed=()
+          for f in "${files[@]}"; do
+            echo "::group::tfy deploy ${f}"
+            if ! tfy deploy -f "${f}" -w "${WORKSPACE_FQN}" --no-wait --force; then
+              echo "::error file=${f}::tfy deploy failed for ${f}"
+              failed+=("${f}")
+            fi
+            echo "::endgroup::"
+          done
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "::error::Failed to deploy: ${failed[*]}"
+            exit 1
+          fi
