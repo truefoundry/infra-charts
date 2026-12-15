@@ -38,7 +38,7 @@ jobs:
       - name: Join tailnet
         # root.kernel-dev-ctl-aws-euwest1.internal.tfy.dev resolves only to a
         # tailnet IP, so the runner must join before the WIF exchange and tfy
-        # deploy can reach it. Workload identity federation: GitHub signs a
+        # apply can reach it. Workload identity federation: GitHub signs a
         # token for this repo's main branch, Tailscale exchanges it. No secret.
         # The TS_CI_* variables authorize nothing on their own.
         # Onboarding notes: truefoundry/tailscale-platform terraform/README.md.
@@ -57,9 +57,10 @@ jobs:
           audience: kernel-dev
           virtual-account: tfy-infra-charts-wif
 
-      - name: Deploy helm apps to workspace
-        # Helm apps have no image block, so there is nothing to patch.
-        # Every app is attempted; the step fails at the end if any deploy failed.
+      - name: Apply helm apps to workspace
+        # Helm apps have no image block, so there is nothing to patch and `tfy deploy`
+        # (build-source deployments) does not apply; `tfy apply` handles any manifest type.
+        # Every app is attempted; the step fails at the end if any apply failed.
         run: |
           shopt -s nullglob
           files=("${DEPLOYMENT_DIR}"/*.yaml)
@@ -69,14 +70,14 @@ jobs:
           fi
           failed=()
           for f in "${files[@]}"; do
-            echo "::group::tfy deploy ${f}"
-            if ! tfy deploy -f "${f}" -w "${WORKSPACE_FQN}" --no-wait --force; then
-              echo "::error file=${f}::tfy deploy failed for ${f}"
+            echo "::group::tfy apply ${f}"
+            if ! tfy apply -f "${f}"; then
+              echo "::error file=${f}::tfy apply failed for ${f}"
               failed+=("${f}")
             fi
             echo "::endgroup::"
           done
           if [ "${#failed[@]}" -gt 0 ]; then
-            echo "::error::Failed to deploy: ${failed[*]}"
+            echo "::error::Failed to apply: ${failed[*]}"
             exit 1
           fi
