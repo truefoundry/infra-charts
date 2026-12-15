@@ -1,0 +1,174 @@
+# tfy-build for int-kernel-dev-ctl-aws-euw1:truefoundry (kernel-dev root control plane).
+# Expected spec exported from the live workspace (2026-12-15). Secrets are tfy-secret:// references.
+# Helm app (git-helm-repo source in this repo, no image build); deployed by .github/workflows/tfy-deploy-root.yaml.
+name: tfy-build
+type: helm
+source:
+  path: charts/truefoundry
+  type: git-helm-repo
+  repo_url: https://github.com/truefoundry/infra-charts
+  revision: main
+values:
+  nats:
+    enabled: false
+  global:
+    mTLS:
+      enabled: true
+    config:
+      storageConfiguration:
+        awsS3BucketName: int-dev-ctl-aws-euwest1-truefoundry
+    serviceAccount:
+      name: truefoundry
+      create: false
+    existingTruefoundryCredsSecret: truefoundry-creds
+    existingTruefoundryImagePullSecretName: truefoundry-image-pull-secret
+  tfyNats:
+    enabled: false
+  tfyBuild:
+    tls:
+      enabled: true
+    jobTemplate:
+      image:
+        tag: v0.8.27
+      script: |-
+          #!/bin/bash
+          set -Eeuo pipefail
+          on_error() {
+            ec=$?
+            echo "Failure encountered. Updating build status to FAILED..."
+            update-build.sh '{"status":"FAILED"}'
+            exit "$ec"
+          }
+          trap on_error ERR
+          export PATH=$PATH:/scripts
+          mkdir -p /opt/truefoundry/output
+
+          # --- scanner install check (test) ---
+          echo "===== scanner version check ====="
+          wizcli version || echo "WARNING: wizcli NOT found"
+          cx version || echo "WARNING: cx NOT found"
+          echo "==============================="
+          # Download source code
+          echo "Downloading source code..."
+          download-code.sh
+
+          # Login to registry
+          echo "Logging into registry..."
+          registry-login.sh
+
+          # Build and push image
+          echo "Starting build and push..."
+          if build-and-push.sh; then
+            echo "Build completed successfully"
+
+            # Update status to success
+            echo "Updating build status to SUCCEEDED..."
+            update-build.sh '{"status":"SUCCEEDED"}'
+
+            # Check if SOCI index should be built
+            if should-build-soci-index.sh; then
+              echo "Building SOCI index..."
+              if build-soci-index.sh; then
+                echo "SOCI index built successfully"
+              else
+                echo "SOCI index build failed, but continuing..."
+              fi
+            else
+              echo "Skipping SOCI index build - image size below threshold"
+            fi
+          else
+            echo "Build failed with exit code $?"
+            echo "Updating build status to FAILED..."
+            update-build.sh '{"status":"FAILED"}'
+            exit 1
+          fi
+      enabled: true
+      resources:
+        limits:
+          cpu: "200m"
+          memory: "300Mi"
+          ephemeral-storage: "2Gi"
+        requests:
+          cpu: "100m"
+          memory: "200Mi"
+          ephemeral-storage: "1.5Gi"
+      buildSecrets:
+        - id: uv.toml
+          valueFrom:
+            secretKey: uv.toml
+            secretName: uv-artifacts-secret
+    tolerations:
+      - key: example.com/special-taint
+        effect: NoSchedule
+        operator: Exists
+    postImageBuild:
+      enabled: true
+    truefoundryWorkflows:
+      enabled: true
+      sfyBuilder:
+        image:
+          tag: v0.8.27
+        script: |-
+            download-code.sh
+
+            registry-login.sh
+
+            wait-for-builder.sh
+
+            build-and-push.sh
+
+            /custom_scripts/custom-script.sh
+            echo "script executed successfully"
+
+            update-build.sh '{"status":"SUCCEEDED"}'
+        extraEnvs: []
+        resources:
+          limits:
+            cpu: "200m"
+            memory: "300Mi"
+            ephemeral-storage: "2Gi"
+          requests:
+            cpu: "100m"
+            memory: "200Mi"
+            ephemeral-storage: "1.5Gi"
+        buildSecrets:
+          - id: uv.toml
+            valueFrom:
+              secretKey: uv.toml
+              secretName: uv-artifacts-secret
+        baseImagePullSecret: ""
+      extraVolumes:
+        - name: custom-script
+          configMap:
+            name: custom-script
+            defaultMode: 511
+      extraVolumeMounts:
+        - name: custom-script
+          mountPath: /custom_scripts
+      sociIndexBuildAndPush:
+        enabled: true
+  tfyProxy:
+    enabled: false
+  tfyController:
+    enabled: false
+  mlfoundryServer:
+    enabled: false
+  tfyInfraManager:
+    enabled: false
+  tfyK8sController:
+    enabled: false
+  tfyWorkflowAdmin:
+    enabled: false
+  sfyManifestService:
+    enabled: false
+  servicefoundryServer:
+    enabled: false
+  truefoundryBootstrap:
+    enabled: false
+  tfy-buildkitd-service:
+    tls:
+      enabled: false
+    enabled: false
+  truefoundryFrontendApp:
+    enabled: false
+workspace_fqn: int-kernel-dev-ctl-aws-euw1:truefoundry

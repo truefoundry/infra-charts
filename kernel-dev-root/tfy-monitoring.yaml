@@ -1,0 +1,43 @@
+# tfy-monitoring for int-kernel-dev-ctl-aws-euw1:truefoundry (kernel-dev root control plane).
+# Expected spec exported from the live workspace (2026-12-15). Secrets are tfy-secret:// references.
+# NOTE: source revision is the feature branch md_add_standalone_promethues (not main); kept verbatim from the live workspace.
+name: tfy-monitoring
+type: helm
+source:
+  path: charts/truefoundry-monitoring
+  type: git-helm-repo
+  repo_url: https://github.com/truefoundry/infra-charts
+  revision: md_add_standalone_promethues
+values:
+  logs:
+    enabled: false
+  grafana:
+    enabled: true
+  headlamp:
+    enabled: true
+    securityContext:
+      runAsUser: 100
+      privileged: false
+      runAsGroup: 101
+      capabilities:
+        drop:
+          - ALL
+      runAsNonRoot: true
+      allowPrivilegeEscalation: false
+    podSecurityContext:
+      seccompProfile:
+        type: RuntimeDefault
+  tfyNatsUi:
+    enabled: true
+    natsUrl: http://tfy-nats:4222
+    imagePullSecrets:
+      - name: truefoundry-internal-image-pull-secret
+  prometheus:
+    enabled: false
+  tfyMetricsDashboard:
+    image:
+      tag: "898cfbcb7b1461abe02e879db65100d9bf32dda6"
+    enabled: true
+    imagePullSecrets:
+      - name: truefoundry-internal-image-pull-secret
+workspace_fqn: int-kernel-dev-ctl-aws-euw1:truefoundry

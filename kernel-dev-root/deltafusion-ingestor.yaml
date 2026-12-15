@@ -1,0 +1,151 @@
+# deltafusion-ingestor for int-kernel-dev-ctl-aws-euw1:truefoundry (kernel-dev root control plane).
+# Expected spec exported from the live workspace (2026-12-15). Secrets are tfy-secret:// references.
+# Helm app (git-helm-repo source in this repo, no image build); deployed by .github/workflows/tfy-deploy-root.yaml.
+name: deltafusion-ingestor
+type: helm
+source:
+  path: charts/truefoundry
+  type: git-helm-repo
+  repo_url: https://github.com/truefoundry/infra-charts
+  revision: main
+values:
+  nats:
+    enabled: false
+  tags:
+    tracing: true
+    llmGatewayRequestLogging: true
+  global:
+    mTLS:
+      enabled: true
+    config:
+      defaultCloudProvider: aws
+      storageConfiguration:
+        awsS3BucketName: int-dev-ctl-aws-euwest1-truefoundry
+    serviceAccount:
+      name: truefoundry
+      create: false
+    restrictedServiceAccount:
+      create: false
+    existingTruefoundryCredsSecret: truefoundry-creds
+    existingTruefoundryImagePullSecretName: truefoundry-image-pull-secret
+  tfyNats:
+    enabled: false
+  tfyBuild:
+    enabled: false
+  tfyProxy:
+    enabled: false
+  tfyController:
+    enabled: false
+  tfy-clickhouse:
+    enabled: false
+  mlfoundryServer:
+    enabled: false
+  tfyInfraManager:
+    enabled: false
+  tfyK8sController:
+    enabled: false
+  tfyWorkflowAdmin:
+    enabled: false
+  sfyManifestService:
+    enabled: false
+  tfy-otel-collector:
+    enabled: false
+  deltaFusionIngestor:
+    env:
+      TLS_DIR: /etc/tls/truefoundry
+      RUST_LOG: info,deltafusion_ingestor::routers::flight_server=warn
+      TLS_MUTUAL: "true"
+      TLS_ENABLED: "true"
+      SENTRY_ENABLED: "false"
+      AUTH_SERVER_URL: https://auth.tfy-usea1-ctl.devtest.truefoundry.tech
+      COMPRESSION_CODEC: snappy
+      FLUSH_WRITER_COUNT: "1"
+      PAYLOAD_SIZE_LIMIT: "1073741824"
+      CLEANUP_EXPIRED_LOGS: "false"
+      FLUSH_QUEUE_CAPACITY: "2"
+      FLUSH_MAX_BATCH_BYTES: "2000000000"
+      TRACES_TABLE_TO_INGEST: traces,traces_v2
+      ACTIVITY_TRACKER_ENABLED: "true"
+      TRACE_ENCRYPTION_ENABLED: "false"
+      TRACE_ENCRYPTION_TENANTS: truefoundry
+      SERVICEFOUNDRY_SERVER_URL: https://servicefoundry-server.truefoundry.svc.cluster.local:3000
+      ENABLE_ARROW_FLIGHT_SERVER: "true"
+      FLUSH_WRITE_WITHOUT_CONCAT: "true"
+      DELTA_KERNEL_IGNORE_COLUMNS: EventsAttributestring,EventsAttributesstring,EffectiveParentSpanId
+      FLUSH_BATCH_SIZE_IN_MINUTES: "10"
+      FLUSH_TARGET_FILE_SIZE_BYTES: "2000000000"
+      FLUSH_PARALLEL_WRITES_ENABLED: "true"
+      FLIGHT_DO_GET_ENCODE_PARALLELISM: "3"
+      FLUSH_BATCH_SIZE_IN_MINUTES_TRACES: "10"
+      FLUSH_MINUTE_AGE_THRESHOLD_MINUTES: "10"
+      FLIGHT_DO_GET_MAX_ENCODED_MESSAGE_BYTES: "3500000"
+      TABLE_PROPERTIES_LOG_RETENTION_DURATION: interval 2 days
+      FLUSH_MINUTE_AGE_THRESHOLD_MINUTES_TRACES: "10"
+      OBJECT_STORE_DURATION_METRIC_TENANT_ALLOWLIST: truefoundry
+    image:
+      tag: dd8ecf4bb8428ac77eb2c81c9975774ed538e11f
+      repository: tfy-internal-images/deltafusion-ingestor
+    command:
+      - /usr/local/bin/ingestor-jemalloc
+    enabled: true
+    storage:
+      size: "20Gi"
+      storageClassName: gp3
+    resources:
+      limits:
+        memory: "4000M"
+      requests:
+        memory: "2000M"
+    imagePullSecrets:
+      - name: truefoundry-internal-image-pull-secret
+  servicefoundryServer:
+    enabled: false
+  truefoundryBootstrap:
+    enabled: false
+  deltaFusionCompaction:
+    env:
+      TLS_DIR: /etc/tls/truefoundry
+      TLS_ENABLED: "true"
+      AUTH_SERVER_URL: https://auth.tfy-usea1-ctl.devtest.truefoundry.tech
+      COMPRESSION_CODEC: snappy
+      SERVICEFOUNDRY_SERVER_URL: https://servicefoundry-server.truefoundry.svc.cluster.local:3000
+    image:
+      tag: dd8ecf4bb8428ac77eb2c81c9975774ed538e11f
+      repository: tfy-internal-images/deltafusion-ingestor
+    enabled: false
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: karpenter.sh/capacity-type
+                  values:
+                    - on-demand
+                  operator: In
+                - key: kubernetes.io/arch
+                  values:
+                    - amd64
+                  operator: In
+                - key: kubernetes.io/os
+                  values:
+                    - linux
+                  operator: In
+                - key: karpenter.k8s.aws/instance-family
+                  values:
+                    - m7a
+                    - c7a
+                    - r7a
+                  operator: In
+    podAnnotations:
+      autopilot.truefoundry.com/excluded: "true"
+    imagePullSecrets:
+      - name: truefoundry-internal-image-pull-secret
+  tfy-buildkitd-service:
+    tls:
+      enabled: false
+    enabled: false
+  deltaFusionQueryServer:
+    enabled: false
+  truefoundryFrontendApp:
+    enabled: false
+workspace_fqn: int-kernel-dev-ctl-aws-euw1:truefoundry

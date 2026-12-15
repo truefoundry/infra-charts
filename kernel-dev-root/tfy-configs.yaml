@@ -1,0 +1,78 @@
+# tfy-configs for int-kernel-dev-ctl-aws-euw1:truefoundry (kernel-dev root control plane).
+# Expected spec exported from the live workspace (2026-12-15). Secrets are tfy-secret:// references.
+# Helm app (git-helm-repo source in this repo, no image build); deployed by .github/workflows/tfy-deploy-root.yaml.
+name: tfy-configs
+type: helm
+source:
+  path: charts/truefoundry
+  type: git-helm-repo
+  repo_url: https://github.com/truefoundry/infra-charts
+  revision: main
+values:
+  tags:
+    tracing: false
+    llmGateway: false
+    llmGatewayRequestLogging: false
+  redis:
+    enabled: false
+  global:
+    restrictedServiceAccount:
+      create: false
+    existingTruefoundryCredsSecret: truefoundry-creds
+  devMode:
+    enabled: false
+  s3proxy:
+    enabled: false
+  tfyNats:
+    enabled: false
+  tfyBuild:
+    enabled: false
+  tfyProxy:
+    enabled: false
+  trueforge:
+    enabled: false
+  monitoring:
+    enabled: false
+  tfyConfigs:
+    enabled: true
+  externalRedis:
+    enabled: false
+  networkPolicy:
+    enabled: false
+  tfyController:
+    enabled: false
+  extraResources:
+    enabled: false
+  mlfoundryServer:
+    enabled: false
+  tfy-llm-gateway:
+    enabled: false
+  tfyInfraManager:
+    enabled: false
+  tfyK8sController:
+    enabled: false
+  tfyWorkflowAdmin:
+    enabled: false
+  sfyManifestService:
+    enabled: false
+  sparkHistoryServer:
+    enabled: false
+  tfy-otel-collector:
+    enabled: false
+  deltaFusionIngestor:
+    enabled: false
+  tfyBuildkitdService:
+    enabled: false
+  servicefoundryServer:
+    enabled: false
+  truefoundryBootstrap:
+    enabled: false
+  deltaFusionCompaction:
+    enabled: false
+  truefoundryMonitoring:
+    enabled: false
+  deltaFusionQueryServer:
+    enabled: false
+  victoriaMetricsMonitoring:
+    enabled: false
+workspace_fqn: int-kernel-dev-ctl-aws-euw1:truefoundry

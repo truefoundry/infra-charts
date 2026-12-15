@@ -1,0 +1,72 @@
+# tfy-proxy-ingress for int-kernel-dev-ctl-aws-euw1:truefoundry (kernel-dev root control plane).
+# Expected spec exported from the live workspace (2026-12-15). Secrets are tfy-secret:// references.
+# Helm app (git-helm-repo source in this repo, no image build); deployed by .github/workflows/tfy-deploy-root.yaml.
+name: tfy-proxy-ingress
+type: helm
+source:
+  path: charts/truefoundry
+  type: git-helm-repo
+  repo_url: https://github.com/truefoundry/infra-charts
+  revision: main
+values:
+  global:
+    proxy:
+      enabled: true
+      tfyNats:
+        host: tfy-nats.truefoundry.svc.cluster.local
+        port: 8080
+      llmGateway:
+        backendHost: tfy-llm-gateway.truefoundry.svc.cluster.local
+      s3proxyHost: s3proxy.truefoundry.svc.cluster.local
+      tfyProxyHost: tfy-proxy.truefoundry.svc.cluster.local
+      mlfoundryHost: mlfoundry-server.truefoundry.svc.cluster.local
+      proxyServerHost: tfy-controller.truefoundry.svc.cluster.local
+      tfyLlmAgentHost: tfy-llm-agent.truefoundry.svc.cluster.local
+      tfyOtelCollector:
+        host: tfy-otel-collector.truefoundry.svc.cluster.local
+        port: 4318
+      tfyWorkflowAdminHost: tfy-workflow-admin-server.truefoundry.svc.cluster.local
+      sfyManifestServiceHost: sfy-manifest-service.truefoundry.svc.cluster.local
+      servicefoundryServerHost: servicefoundry-server.truefoundry.svc.cluster.local
+      truefoundryFrontendAppHost: truefoundry-frontend-app.truefoundry.svc.cluster.local
+    serviceAccount:
+      name: truefoundry
+      create: false
+    virtualservice:
+      hosts:
+        - dev.kernel-dev-ctl-aws-euwest1.internal.tfy.dev
+      enabled: true
+      gateways:
+        - istio-system/tfy-root-tailnet
+    restrictedServiceAccount:
+      create: false
+    existingTruefoundryCredsSecret: truefoundry-creds
+  tfyNats:
+    enabled: false
+  tfyBuild:
+    enabled: false
+  tfyProxy:
+    enabled: false
+  tfyController:
+    enabled: false
+  mlfoundryServer:
+    enabled: false
+  tfyInfraManager:
+    enabled: false
+  tfyK8sController:
+    enabled: false
+  tfyWorkflowAdmin:
+    enabled: false
+  sfyManifestService:
+    enabled: false
+  servicefoundryServer:
+    enabled: false
+  truefoundryBootstrap:
+    enabled: false
+  tfy-buildkitd-service:
+    tls:
+      enabled: false
+    enabled: false
+  truefoundryFrontendApp:
+    enabled: false
+workspace_fqn: int-kernel-dev-ctl-aws-euw1:truefoundry

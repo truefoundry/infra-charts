@@ -1,0 +1,104 @@
+# buildkit for int-kernel-dev-ctl-aws-euw1:truefoundry (kernel-dev root control plane).
+# Expected spec exported from the live workspace (2026-12-15). Secrets are tfy-secret:// references.
+# Helm app (git-helm-repo source in this repo, no image build); deployed by .github/workflows/tfy-deploy-root.yaml.
+name: buildkit
+type: helm
+source:
+  path: charts/tfy-buildkitd-service
+  type: git-helm-repo
+  repo_url: https://github.com/truefoundry/infra-charts
+  revision: main
+values:
+  image:
+    tag: v0.26.2
+  service:
+    port: 1234
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: karpenter.k8s.aws/instance-size
+                values:
+                  - xlarge
+                operator: In
+              - key: karpenter.k8s.aws/instance-family
+                values:
+                  - m5ad
+                operator: In
+              - key: karpenter.sh/capacity-type
+                values:
+                  - on-demand
+                operator: In
+              - key: karpenter.sh/nodepool
+                values:
+                  - builder-nvme
+                operator: In
+          - matchExpressions:
+              - key: karpenter.k8s.aws/instance-size
+                values:
+                  - xlarge
+                operator: In
+              - key: karpenter.k8s.aws/instance-family
+                values:
+                  - m5d
+                operator: In
+              - key: karpenter.sh/capacity-type
+                values:
+                  - on-demand
+                operator: In
+              - key: karpenter.sh/nodepool
+                values:
+                  - builder-nvme
+                operator: In
+  resources:
+    limits:
+      cpu: "3500m"
+      memory: "15Gi"
+      ephemeral-storage: "100Mi"
+    requests:
+      cpu: "2500m"
+      memory: "12Gi"
+      ephemeral-storage: "100Mi"
+  tolerations:
+    - key: truefoundry.com/builder-nvme
+      effect: NoSchedule
+      operator: Exists
+  extraVolumes:
+    - name: buildkit-storage-nvme
+      hostPath:
+        path: /nvme_disks/dev/nvme1n1
+  buildkitConfig: |-
+      debug = true
+      root = "/var/lib/buildkit-nvme"
+
+      [worker.containerd]
+      enabled = false
+
+      [worker.oci]
+      enabled = true
+      gc = true
+      gckeepstorage = "117400000000"
+      max-parallelism = 4
+
+      [[worker.oci.gcpolicy]]
+      keepBytes = "0"
+      keepDuration = 0
+      filters = ["type==source.local","type==source.git.checkout"]
+      [[worker.oci.gcpolicy]]
+      keepBytes = "10000000000"
+      keepDuration = "48h"
+      filters = ["type==exec.cachemount"]
+      [[worker.oci.gcpolicy]]
+      keepBytes = "107400000000"
+      all = true
+  podAnnotations:
+    karpenter.sh/do-not-evict: "true"
+    karpenter.sh/do-not-disrupt: "true"
+    cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+  securityContext:
+    privileged: true
+  extraVolumeMounts:
+    - name: buildkit-storage-nvme
+      mountPath: /var/lib/buildkit-nvme
+workspace_fqn: int-kernel-dev-ctl-aws-euw1:truefoundry

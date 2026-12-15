@@ -1,0 +1,42 @@
+# tfy-otel-buffer-devtest for int-kernel-dev-ctl-aws-euw1:truefoundry (kernel-dev root control plane).
+# Expected spec exported from the live workspace (2026-12-15). Secrets are tfy-secret:// references.
+# Helm app (git-helm-repo source in this repo, no image build); deployed by .github/workflows/tfy-deploy-root.yaml.
+name: tfy-otel-buffer-devtest
+type: helm
+source:
+  path: charts/tfy-llm-gateway/charts/tfy-otel-buffer
+  type: git-helm-repo
+  repo_url: https://github.com/truefoundry/infra-charts
+  revision: main
+values:
+  mtls:
+    enabled: true
+  forward:
+    controlPlaneURL: http://tfy-proxy.truefoundry.svc.cluster.local:8080
+  replicaCount: 2
+  additionalSinks:
+    hotdata:
+      type: opentelemetry
+      buffer:
+        type: disk
+        max_size: 4294967296
+        when_full: drop_newest
+      protocol:
+        uri: http://hotdata-core-otel.hotdata.svc.cluster.local:4318/v1/traces
+        type: http
+        method: post
+        request:
+          timeout_secs: 30
+          retry_max_duration_secs: 30
+          retry_initial_backoff_secs: 1
+        encoding:
+          codec: otlp
+        compression: gzip
+        retry_strategy:
+          type: custom
+          status_codes:
+            - 429
+            - 503
+      acknowledgements:
+        enabled: true
+workspace_fqn: int-kernel-dev-ctl-aws-euw1:truefoundry
