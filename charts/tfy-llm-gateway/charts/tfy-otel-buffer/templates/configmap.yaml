@@ -40,6 +40,8 @@
   "retry_strategy" (dict "type" "custom" "status_codes" $forward.retryStatusCodes)
   "request" (dict
     "timeout_secs" $forward.timeoutSecs
+    "concurrency" "adaptive"
+    "adaptive_concurrency" (dict "max_concurrency_limit" (int $forward.OtelBufferMaxConcurrentExports))
     "retry_initial_backoff_secs" $forward.retryInitialBackoffSecs
     "retry_max_duration_secs" $forward.retryMaxDurationSecs
     "headers" $forwardHeaders)
