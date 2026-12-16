@@ -87,6 +87,10 @@ config: |
   # ------------------------
   http_port 3128
 
+  # No pid file: squid runs in the foreground (-N) as PID 1 and is never signalled through it. The image's default,
+  # /run/squid.pid, makes squid exit with readOnlyRootFilesystem
+  pid_filename none
+
   # No caching
   cache deny all
 
@@ -115,3 +119,9 @@ affinity: {}
 
 ## @param nodeSelector [object] Node selector
 nodeSelector: {}
+
+## @param containerSecurityContext [object] Container Security Context
+containerSecurityContext: {}
+
+## @param podSecurityContext [object] Pod Security Context
+podSecurityContext: {}
