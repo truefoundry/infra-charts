@@ -21,6 +21,17 @@ rules:
       - jobs
     verbs:
       - create
+  # Per-build docker registry credential Secrets referenced by build pods via secretKeyRef.
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    verbs:
+      - create
+      - get
+      - patch
+      - update
+      - delete
 {{- end}}
 {{- if and .Values.global.wif.enabled .Values.servicefoundryServer.enabled .Values.servicefoundryServer.serviceAccount.create .Values.servicefoundryServer.serviceAccount.name }}
 ---

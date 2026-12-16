@@ -30,8 +30,7 @@ spec:
       - name: buildSource
       - name: buildConfig
       - name: dockerRegistryURL
-      - name: dockerRegistryUsername
-      - name: dockerRegistryPassword
+      - name: dockerRegistrySecretName
       - name: dockerRepo
       - name: dockerTag
       - name: buildkitServiceURL
@@ -46,8 +45,7 @@ spec:
           - name: buildSource
           - name: buildConfig
           - name: dockerRegistryURL
-          - name: dockerRegistryUsername
-          - name: dockerRegistryPassword
+          - name: dockerRegistrySecretName
           - name: dockerRepo
           - name: dockerTag
           - name: buildkitServiceURL
@@ -73,10 +71,8 @@ spec:
               value: "{{`{{inputs.parameters.buildConfig}}`}}"
             - name: dockerRegistryURL
               value: "{{`{{inputs.parameters.dockerRegistryURL}}`}}"
-            - name: dockerRegistryUsername
-              value: "{{`{{inputs.parameters.dockerRegistryUsername}}`}}"
-            - name: dockerRegistryPassword
-              value:  "{{`{{inputs.parameters.dockerRegistryPassword}}`}}"
+            - name: dockerRegistrySecretName
+              value: "{{`{{inputs.parameters.dockerRegistrySecretName}}`}}"
             - name: dockerRepo
               value: "{{`{{inputs.parameters.dockerRepo}}`}}"
             - name: dockerTag
@@ -101,10 +97,8 @@ spec:
               value: "{{`{{inputs.parameters.buildConfig}}`}}"
             - name: dockerRegistryURL
               value: "{{`{{inputs.parameters.dockerRegistryURL}}`}}"
-            - name: dockerRegistryUsername
-              value: "{{`{{inputs.parameters.dockerRegistryUsername}}`}}"
-            - name: dockerRegistryPassword
-              value:  "{{`{{inputs.parameters.dockerRegistryPassword}}`}}"
+            - name: dockerRegistrySecretName
+              value: "{{`{{inputs.parameters.dockerRegistrySecretName}}`}}"
             - name: dockerRepo
               value: "{{`{{inputs.parameters.dockerRepo}}`}}"
             - name: dockerTag
@@ -125,8 +119,7 @@ spec:
           - name: dockerRegistryURL
           - name: dockerRepo
           - name: dockerTag
-          - name: dockerRegistryUsername
-          - name: dockerRegistryPassword
+          - name: dockerRegistrySecretName
       steps:
       - - name: success-callback
           when: "{{`{{workflow.status}}`}} == Succeeded"
@@ -164,6 +157,9 @@ spec:
               value: "{{`{{workflow.outputs.parameters.tfyTimeTakenToDownloadSourceCodeSeconds}}`}}"
       - - name: should-build-soci-index
           template: should-build-soci-index
+          continueOn:
+            failed: true
+            error: true
           when: >-
             '{{ .Values.tfyBuild.truefoundryWorkflows.sociIndexBuildAndPush.enabled }}' == 'true'
               &&
@@ -172,16 +168,17 @@ spec:
             parameters:
               - name: dockerRegistryURL
                 value: "{{`{{inputs.parameters.dockerRegistryURL}}`}}"
-              - name: dockerRegistryUsername
-                value: "{{`{{inputs.parameters.dockerRegistryUsername}}`}}"
-              - name: dockerRegistryPassword
-                value: "{{`{{inputs.parameters.dockerRegistryPassword}}`}}"
+              - name: dockerRegistrySecretName
+                value: "{{`{{inputs.parameters.dockerRegistrySecretName}}`}}"
               - name: dockerRepo
                 value: "{{`{{inputs.parameters.dockerRepo}}`}}"
               - name: dockerTag
                 value: "{{`{{inputs.parameters.dockerTag}}`}}"
       - - name: build-and-push-soci-index
           template: build-and-push-soci-index
+          continueOn:
+            failed: true
+            error: true
           when: >-
             {{`{{steps.should-build-soci-index.status}}`}} == Succeeded
               && 
@@ -190,14 +187,30 @@ spec:
             parameters:
               - name: dockerRegistryURL
                 value: "{{`{{inputs.parameters.dockerRegistryURL}}`}}"
-              - name: dockerRegistryUsername
-                value: "{{`{{inputs.parameters.dockerRegistryUsername}}`}}"
-              - name: dockerRegistryPassword
-                value: "{{`{{inputs.parameters.dockerRegistryPassword}}`}}"
+              - name: dockerRegistrySecretName
+                value: "{{`{{inputs.parameters.dockerRegistrySecretName}}`}}"
               - name: dockerRepo
                 value: "{{`{{inputs.parameters.dockerRepo}}`}}"
               - name: dockerTag
                 value: "{{`{{inputs.parameters.dockerTag}}`}}"
+      - - name: cleanup-registry-secret
+          template: cleanup-registry-secret
+          arguments:
+            parameters:
+              - name: dockerRegistrySecretName
+                value: "{{`{{inputs.parameters.dockerRegistrySecretName}}`}}"
+
+    - name: cleanup-registry-secret
+      inputs:
+        parameters:
+          - name: dockerRegistrySecretName
+      resource:
+        action: delete
+        manifest: |
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: "{{`{{inputs.parameters.dockerRegistrySecretName}}`}}"
 
     - name: should-use-external-buildkit
       activeDeadlineSeconds: 300
@@ -266,8 +279,7 @@ spec:
           - name: buildSource
           - name: buildConfig
           - name: dockerRegistryURL
-          - name: dockerRegistryUsername
-          - name: dockerRegistryPassword
+          - name: dockerRegistrySecretName
           - name: dockerRepo
           - name: dockerTag
           - name: buildkitServiceURL
@@ -338,9 +350,15 @@ spec:
           - name: DOCKER_REGISTRY_URL
             value: "{{`{{inputs.parameters.dockerRegistryURL}}`}}"
           - name: DOCKER_REGISTRY_USERNAME
-            value: "{{`{{inputs.parameters.dockerRegistryUsername}}`}}"
+            valueFrom:
+              secretKeyRef:
+                name: "{{`{{inputs.parameters.dockerRegistrySecretName}}`}}"
+                key: username
           - name: DOCKER_REGISTRY_PASSWORD
-            value: "{{`{{inputs.parameters.dockerRegistryPassword}}`}}"
+            valueFrom:
+              secretKeyRef:
+                name: "{{`{{inputs.parameters.dockerRegistrySecretName}}`}}"
+                key: password
           - name: DOCKER_REPO
             value: "{{`{{inputs.parameters.dockerRepo}}`}}"
           - name: DOCKER_TAG
@@ -436,8 +454,7 @@ spec:
           - name: buildSource
           - name: buildConfig
           - name: dockerRegistryURL
-          - name: dockerRegistryUsername
-          - name: dockerRegistryPassword
+          - name: dockerRegistrySecretName
           - name: dockerRepo
           - name: dockerTag
           - name: buildkitServiceURL
@@ -513,9 +530,15 @@ spec:
           - name: DOCKER_REGISTRY_URL
             value: "{{`{{inputs.parameters.dockerRegistryURL}}`}}"
           - name: DOCKER_REGISTRY_USERNAME
-            value: "{{`{{inputs.parameters.dockerRegistryUsername}}`}}"
+            valueFrom:
+              secretKeyRef:
+                name: "{{`{{inputs.parameters.dockerRegistrySecretName}}`}}"
+                key: username
           - name: DOCKER_REGISTRY_PASSWORD
-            value: "{{`{{inputs.parameters.dockerRegistryPassword}}`}}"
+            valueFrom:
+              secretKeyRef:
+                name: "{{`{{inputs.parameters.dockerRegistrySecretName}}`}}"
+                key: password
           - name: DOCKER_REPO
             value: "{{`{{inputs.parameters.dockerRepo}}`}}"
           - name: DOCKER_TAG
@@ -680,8 +703,7 @@ spec:
       inputs:
         parameters:
           - name: dockerRegistryURL
-          - name: dockerRegistryUsername
-          - name: dockerRegistryPassword
+          - name: dockerRegistrySecretName
           - name: dockerRepo
           - name: dockerTag
       retryStrategy:
@@ -724,9 +746,15 @@ spec:
           - name: DOCKER_REGISTRY_URL
             value: "{{`{{inputs.parameters.dockerRegistryURL}}`}}"
           - name: DOCKER_REGISTRY_USERNAME
-            value: "{{`{{inputs.parameters.dockerRegistryUsername}}`}}"
+            valueFrom:
+              secretKeyRef:
+                name: "{{`{{inputs.parameters.dockerRegistrySecretName}}`}}"
+                key: username
           - name: DOCKER_REGISTRY_PASSWORD
-            value: "{{`{{inputs.parameters.dockerRegistryPassword}}`}}"
+            valueFrom:
+              secretKeyRef:
+                name: "{{`{{inputs.parameters.dockerRegistrySecretName}}`}}"
+                key: password
           - name: DOCKER_REPO
             value: "{{`{{inputs.parameters.dockerRepo}}`}}"
           - name: DOCKER_TAG
@@ -799,8 +827,7 @@ spec:
       inputs:
         parameters:
           - name: dockerRegistryURL
-          - name: dockerRegistryUsername
-          - name: dockerRegistryPassword
+          - name: dockerRegistrySecretName
           - name: dockerRepo
           - name: dockerTag
       retryStrategy:
@@ -828,9 +855,15 @@ spec:
           - name: DOCKER_REGISTRY_URL
             value: "{{`{{inputs.parameters.dockerRegistryURL}}`}}"
           - name: DOCKER_REGISTRY_USERNAME
-            value: "{{`{{inputs.parameters.dockerRegistryUsername}}`}}"
+            valueFrom:
+              secretKeyRef:
+                name: "{{`{{inputs.parameters.dockerRegistrySecretName}}`}}"
+                key: username
           - name: DOCKER_REGISTRY_PASSWORD
-            value: "{{`{{inputs.parameters.dockerRegistryPassword}}`}}"
+            valueFrom:
+              secretKeyRef:
+                name: "{{`{{inputs.parameters.dockerRegistrySecretName}}`}}"
+                key: password
           - name: DOCKER_REPO
             value: "{{`{{inputs.parameters.dockerRepo}}`}}"
           - name: DOCKER_TAG

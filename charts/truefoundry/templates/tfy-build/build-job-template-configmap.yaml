@@ -82,9 +82,15 @@ data:
             - name: DOCKER_REGISTRY_URL
               value: "{{ "{{ .DOCKER_REGISTRY_URL }}" }}"
             - name: DOCKER_REGISTRY_USERNAME
-              value: "{{ "{{ .DOCKER_REGISTRY_USERNAME }}" }}"
+              valueFrom:
+                secretKeyRef:
+                  name: "{{ "{{ .DOCKER_REGISTRY_SECRET_NAME }}" }}"
+                  key: username
             - name: DOCKER_REGISTRY_PASSWORD
-              value: "{{ "{{ .DOCKER_REGISTRY_PASSWORD }}" }}"
+              valueFrom:
+                secretKeyRef:
+                  name: "{{ "{{ .DOCKER_REGISTRY_SECRET_NAME }}" }}"
+                  key: password
             - name: DOCKER_REPO
               value: "{{ "{{ .DOCKER_REPO }}" }}"
             - name: DOCKER_TAG

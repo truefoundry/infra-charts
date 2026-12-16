@@ -16,4 +16,13 @@ rules:
     verbs:
       - create
       - patch
+  # Used by the exit-handler cleanup-registry-secret step to delete the
+  # per-build docker registry credential Secret created by servicefoundry-server.
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    verbs:
+      - get
+      - delete
 {{- end }}
