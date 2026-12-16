@@ -21,7 +21,6 @@ spec:
         {{- include "spark-history-server.podLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "spark-history-server.serviceAccountName" . }}
-      automountServiceAccountToken: {{ .Values.sparkHistoryServer.automountServiceAccountToken }}
       {{- with (include "truefoundry.podSecurityContext" (dict "local" .Values.sparkHistoryServer.podSecurityContext "global" .Values.global.podSecurityContext)) }}
       securityContext:
         {{- . | nindent 8 }}
