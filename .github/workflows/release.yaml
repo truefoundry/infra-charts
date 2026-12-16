@@ -17,21 +17,33 @@ on:
       - "release/truefoundry-[0-9]*"
   workflow_dispatch:
 
-# Every run of this workflow ends by regenerating index.html on gh-pages and
-# pushing it (chart-releaser also pushes index.yaml there). Rapid consecutive
-# pushes — e.g. a release branch cut + chart copy + README regen landing
-# within a minute — used to run concurrently and race each other on gh-pages,
-# failing the loser with a non-fast-forward rejection. Queue them instead
-# (never cancel: each triggering commit may carry a different chart to
-# release).
+# Every run of this workflow writes gh-pages twice (chart-releaser pushes
+# index.yaml, then index.html is regenerated and pushed), so runs must not
+# write it at the same time. Two mechanisms, because GitHub keeps at most ONE
+# pending run per concurrency group and cancels it when a newer run joins,
+# whatever cancel-in-progress says:
+#
+#  * The concurrency group is per ref. A newer push to the same branch may
+#    cancel an older pending run there, and that loses nothing:
+#    chart-releaser diffs the tree against the newest tag before HEAD, so the
+#    newer commit's run publishes everything the cancelled one would have.
+#  * Runs on different refs no longer share a group, so the "Wait for
+#    earlier publish runs" step below serialises them instead, oldest first,
+#    without cancelling anything.
+#
+# A single global group used to do both jobs, and on 2026-12-16 the promote's
+# push to main cancelled the pending release/truefoundry-0.189.25 run: the
+# main run skips branch-released charts, so truefoundry 0.189.25 and
+# tfy-llm-gateway 0.189.7 never reached gh-pages.
 concurrency:
-  group: release-charts-gh-pages
+  group: release-charts-gh-pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   release:
     permissions:
       contents: write # tags, releases and the gh-pages index (helm/chart-releaser-action)
+      actions: read # "Wait for earlier publish runs" lists this workflow's runs
       id-token: write # Tailscale federated identity
 
     runs-on: ubuntu-latest
@@ -113,6 +125,56 @@ jobs:
           helm repo add tailscale https://pkgs.tailscale.com/helmcharts
           helm repo add vector https://helm.vector.dev
           helm repo update
+      # Serialises gh-pages writers across refs (see the concurrency comment
+      # at the top): waits, never cancels, until every unfinished run of this
+      # workflow that is older than this one has completed. Older = created
+      # earlier (a re-run attempt counts from when it started), ties broken by
+      # run id. A run blocked in a concurrency group is always newer than the
+      # run blocking it, so the oldest run never waits and runs can't
+      # deadlock. The first gh-pages write is chart-releaser's index push.
+      - name: Wait for earlier publish runs
+        env:
+          GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+          WAIT_TIMEOUT_SECONDS: 2700
+        run: |
+          KEY='(if .run_attempt > 1 and .run_started_at != null then .run_started_at else .created_at end)'
+          deadline=$(( $(date +%s) + WAIT_TIMEOUT_SECONDS ))
+          until self=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"); do
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error::Could not read this run (${GITHUB_RUN_ID}) to order it against other publish runs"
+              exit 1
+            fi
+            echo "Reading this run failed; retrying in 15s"
+            sleep 15
+          done
+          workflow_id=$(jq -r .workflow_id <<<"$self")
+          my_key=$(jq -r "$KEY" <<<"$self")
+          echo "This run: ${GITHUB_RUN_ID} attempt ${GITHUB_RUN_ATTEMPT}, ordered at ${my_key}"
+          while :; do
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error::Still waiting after ${WAIT_TIMEOUT_SECONDS}s for earlier publish runs:"
+              echo "${earlier:-<could not list runs>}"
+              exit 1
+            fi
+            if ! runs=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow_id}/runs?per_page=100"); then
+              echo "Listing runs failed; retrying in 15s"
+              sleep 15
+              continue
+            fi
+            earlier=$(jq -r --argjson me "$GITHUB_RUN_ID" --arg mine "$my_key" "
+              .workflow_runs[]
+              | select(.id != \$me and .status != \"completed\")
+              | select(${KEY} < \$mine or (${KEY} == \$mine and .id < \$me))
+              | \"\(.id) \(.head_branch) \(.status), ordered at \(${KEY})\"" <<<"$runs")
+            if [ -z "$earlier" ]; then
+              echo "No earlier publish run in flight; going ahead."
+              break
+            fi
+            echo "Waiting for earlier publish runs:"
+            echo "$earlier"
+            sleep 20
+          done
+
       # GITHUB_TOKEN, not a personal access token: everything here writes to
       # this repo only, and nothing needs to start another workflow.
       - name: Run chart-releaser
