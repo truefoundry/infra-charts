@@ -21,7 +21,6 @@ spec:
         {{- include "sfy-manifest-service.podLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "sfy-manifest-service.serviceAccountName" . }}
-      automountServiceAccountToken: {{ .Values.sfyManifestService.automountServiceAccountToken }}
       {{- with (include "truefoundry.podSecurityContext" (dict "local" .Values.sfyManifestService.podSecurityContext "global" .Values.global.podSecurityContext)) }}
       securityContext:
         {{- . | nindent 8 }}

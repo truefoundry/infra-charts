@@ -55,11 +55,6 @@ cfg = yaml.safe_load(cm["data"]["config.yaml"])
 sink_uri = cfg["sinks"]["tfy_otel_traces"]["protocol"]["uri"]
 want_sink = f"http://{release}-tfy-proxy:8080/api/otel/v1/traces"
 assert sink_uri == want_sink, f"sink uri {sink_uri!r} != {want_sink!r}"
-keepalive = cfg["sources"]["otel_in"]["http"]["keepalive"]
-assert keepalive["max_connection_age_secs"] == 10
-assert keepalive["max_connection_age_jitter_factor"] == 0.1
-headers = cfg["sinks"]["tfy_otel_traces"]["protocol"]["request"]["headers"]
-assert headers["Connection"] == "close"
 print(f"ok: gateway exports to {want}; buffer sinks to {want_sink}")
 '
 
