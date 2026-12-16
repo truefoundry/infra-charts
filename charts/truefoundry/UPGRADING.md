@@ -1,3 +1,29 @@
+# Control-plane UI from servicefoundry-server (`tfyProxy.frontend.source`)
+
+By default (`tfyProxy.frontend.source: static`) tfy-proxy still serves the SPA from files in its
+image (`file_server`). To serve the UI from servicefoundry-server instead (SPA baked into the SFY
+image with `SERVE_FRONTEND`), set:
+
+```yaml
+tfyProxy:
+  frontend:
+    source: servicefoundry
+```
+
+Requirements before flipping:
+
+- Deploy an SFY image that includes `/app/client` and serves it (`SERVE_FRONTEND=true`).
+- Keep using a normal `tfy-proxy` edge image for routing; catch-all no longer uses `file_server`.
+- Custom Caddyfiles (`proxyConfigOverride` / `existingProxyConfigMapName`) are unchanged by this
+  flag — update those yourself to reverse_proxy `/` to SFY the same way.
+
+Websocket upgrades on `/*` still go to NATS first; `/api/svc`, `/api/llm`, and other named routes
+are unchanged.
+
+Rollback: set `frontend.source: static` (or omit it) and upgrade again.
+
+---
+
 # tfy-proxy restarts when its Caddyfile changes
 
 tfy-proxy pods now carry a `checksum/config` annotation: a hash of the Caddyfile the chart renders.

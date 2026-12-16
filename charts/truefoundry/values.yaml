@@ -4658,6 +4658,10 @@ tfyProxy:
   useMcpV2: true
   ## @param tfyProxy.restrictInternalApis Restrict access to internal-only servicefoundry APIs (/api/svc/internal/*) from external users. When enabled, the tfy-proxy Caddyfile returns 403 for these paths; in-cluster callers reach them by hitting servicefoundry-server directly (bypassing this proxy).
   restrictInternalApis: false
+  ## tfyProxy.frontend Control-plane UI serving mode for the tfy-proxy catch-all
+  frontend:
+    ## @param tfyProxy.frontend.source Where the control-plane UI is served from. `static` = SPA files baked into the tfy-proxy image (`file_server` at /usr/share/caddy). `servicefoundry` = catch-all `reverse_proxy` to servicefoundry-server (SPA baked into the SFY image; use an SFY tag that sets SERVE_FRONTEND). Changing it restarts tfy-proxy. Has no effect with proxyConfigOverride or existingProxyConfigMapName.
+    source: static
   ## @param tfyProxy.existingProxyConfigMapName Name of an existing ConfigMap containing Caddy configuration for tfyProxy. The ConfigMap must include `Caddyfile` as the key. Changing it does not roll tfy-proxy; run `kubectl rollout restart` afterwards.
   existingProxyConfigMapName: ""
   ## @param tfyProxy.proxyConfigOverride Nginx proxy configuration override for tfyProxy

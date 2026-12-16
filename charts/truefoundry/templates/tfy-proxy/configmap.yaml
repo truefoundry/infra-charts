@@ -189,7 +189,7 @@ data:
       import security_headers
 
       {{- end }}
-      # Serve static files
+      # SPA files live under /usr/share/caddy when frontend.source=static; unused for servicefoundry.
       encode zstd gzip
       root * /usr/share/caddy
 
@@ -634,7 +634,28 @@ data:
         {{- include "tfy-proxy.natsUpstreamOpts" . }}
       }
 
-      # Catch-all: WS first, then assets, then SPA
+      {{- $frontendSource := .Values.tfyProxy.frontend.source | default "static" }}
+      {{- if and (ne $frontendSource "static") (ne $frontendSource "servicefoundry") }}
+      {{- fail (printf "tfyProxy.frontend.source must be \"static\" or \"servicefoundry\", got %q" $frontendSource) }}
+      {{- end }}
+
+      # Catch-all: WS → NATS first, then UI (static file_server or SFY reverse_proxy)
+      {{- if eq $frontendSource "servicefoundry" }}
+      # SPA + leftovers → servicefoundry-server (image must serve SERVE_FRONTEND). No file_server.
+      handle /* {
+        route {
+          @websocket {
+            header_regexp Connection (?i).*upgrade.*
+            header Upgrade websocket
+          }
+
+          reverse_proxy @websocket {{ tpl .Values.global.proxy.tfyNats.host . }}:{{ .Values.global.proxy.tfyNats.port }}
+          {{- include "tfy-proxy.natsUpstreamOpts" . }}
+
+          reverse_proxy {{ tpl .Values.global.proxy.servicefoundryServerHost . }}:{{ .Values.servicefoundryServer.service.port }}{{- include "tfy-proxy.upstreamOpts" . }}
+        }
+      }
+      {{- else }}
       handle /* {
         @websocket {
           header_regexp Connection (?i).*upgrade.*
@@ -656,6 +677,7 @@ data:
         try_files {path} /index.html
         file_server
       }
+      {{- end }}
     }
   {{- end }}
 {{- end -}}
