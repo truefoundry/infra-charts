@@ -244,11 +244,6 @@ data:
         respond "Forbidden: Metrics endpoint is restricted from external users." 403
       }
 
-      @ml_metrics path /api/ml/metrics /api/ml/metrics/
-      handle @ml_metrics {
-        respond "Forbidden: Metrics endpoint is restricted from external users." 403
-      }
-
       # /api/svc → / on upstream:3000
       handle /api/svc/* {
         uri strip_prefix /api/svc
@@ -320,12 +315,7 @@ data:
       handle /api/auth/* {
         uri strip_prefix /api/auth
         reverse_proxy {{ tpl .Values.global.proxy.authServerURL . }} {
-          {{- if .Values.global.proxy.forwardOriginalHost }}
-          header_up Host {http.request.hostport}
-          header_up X-Original-Host {http.request.host}
-          {{- else }}
           header_up Host {{ (tpl .Values.global.proxy.authServerURL .) | trimPrefix "https://" | trimPrefix "http://" }}
-          {{- end }}
         }
       }
 
@@ -635,45 +625,6 @@ data:
       }
 
       # Catch-all: WS first, then assets, then SPA
-      {{- /* Temporary flag: once staticCacheHeaders is on everywhere, drop it and the else branch. */}}
-      {{- if .Values.tfyProxy.staticCacheHeaders }}
-      # route keeps directive order: without it try_files runs before the
-      # assets handler and a missing chunk returns 200 text/html.
-      handle /* {
-        route {
-          @websocket {
-            header_regexp Connection (?i).*upgrade.*
-            header Upgrade websocket
-          }
-
-          reverse_proxy @websocket {{ tpl .Values.global.proxy.tfyNats.host . }}:{{ .Values.global.proxy.tfyNats.port }}
-          {{- include "tfy-proxy.natsUpstreamOpts" . }}
-
-          @assets {
-            path /assets/*
-          }
-
-          handle @assets {
-            # Only content-hashed files belong under /assets/. no-store is the default so a
-            # 404 mid-rollout is not kept by a CDN; a found file (2xx or 304) replaces it.
-            # `match status 404` would not work: file_server errors bypass response matchers.
-            header Cache-Control "no-store"
-            header Cache-Control "public, max-age=31536000, immutable" {
-              match status 2xx 304
-            }
-            try_files {path} {path}/
-            file_server
-          }
-
-          # No response matcher: a 304 has no Content-Type, so matching on text/html would
-          # drop no-cache from revalidations.
-          header Cache-Control "no-cache"
-
-          try_files {path} /index.html
-          file_server
-        }
-      }
-      {{- else }}
       handle /* {
         @websocket {
           header_regexp Connection (?i).*upgrade.*
@@ -695,7 +646,6 @@ data:
         try_files {path} /index.html
         file_server
       }
-      {{- end }}
     }
   {{- end }}
 {{- end -}}

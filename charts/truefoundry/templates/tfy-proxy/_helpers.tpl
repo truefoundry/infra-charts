@@ -457,16 +457,10 @@ limits:
 {{- $ctx = .ctx -}}
 {{- $extraHeaders = default (list) .extraHeaders -}}
 {{- end -}}
-{{- if or $ctx.Values.global.proxy.rewriteUpstreamHost $ctx.Values.global.proxy.forwardOriginalHost $ctx.Values.global.mTLS.enabled (gt (len $extraHeaders) 0) }} {
+{{- if or $ctx.Values.global.proxy.rewriteUpstreamHost $ctx.Values.global.mTLS.enabled (gt (len $extraHeaders) 0) }} {
           {{- if $ctx.Values.global.proxy.rewriteUpstreamHost }}
           header_up Host {http.reverse_proxy.upstream.hostport}
           header_up X-Forwarded-Host {http.request.host}
-          {{- end }}
-          {{- if $ctx.Values.global.proxy.forwardOriginalHost }}
-          {{- if not $ctx.Values.global.proxy.rewriteUpstreamHost }}
-          header_up Host {http.request.hostport}
-          {{- end }}
-          header_up X-Original-Host {http.request.host}
           {{- end }}
           {{- if $ctx.Values.global.mTLS.enabled }}
           import internal_mtls
