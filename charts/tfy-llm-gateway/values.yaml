@@ -4,12 +4,10 @@ global:
   resourceTier: "medium"
   ## @param global.controlPlaneURL Control plane URL
   controlPlaneURL: ""
-  ## @param global.gatewayInstallationName Gateway Endpoint / installation name (sets GATEWAY_INSTALLATION_NAME). Required for Kubernetes IdP dual-auth with the control plane; cannot be embedded in the projected SA JWT.
-  gatewayInstallationName: ""
   ## @param global.controlPlaneChartVersion Control plane version
   controlPlaneChartVersion: "0.98.2"
   ## @param global.gatewayChartVersion Gateway version
-  gatewayChartVersion: "0.190.2"
+  gatewayChartVersion: "0.186.0"
   ## global.multitenant Multitenant configuration
   multitenant:
     ## @param global.multitenant.enabled Enable multitenant env injection
@@ -158,7 +156,7 @@ image:
   ## @param image.repository Image repository for tfyLLMGateway
   repository: tfy-private-images/tfy-llm-gateway
   ## @param image.tag Image tag for the tfyLLMGateway
-  tag: v0.190.2
+  tag: v0.186.0
 ## @param fullnameOverride Full name override for the tfy-llm-gateway
 fullnameOverride: ""
 ## @skip replicaCount Number of replicas
@@ -382,7 +380,7 @@ proxy:
     ## @param proxy.image.repository Repository for the proxy image
     repository: tfy-private-images/tfy-proxy
     ## @param proxy.image.tag Tag for the proxy image (defaults to the gateway image.tag when empty)
-    tag: "v0.190.1"
+    tag: "v0.186.0"
   ## @param proxy.resources [object] Resource requests/limits for the proxy container
   resources:
     requests:
@@ -453,14 +451,6 @@ serviceAccount:
   automountServiceAccountToken: false
 ## @param initContainers Init containers
 initContainers: []
-## controlPlaneSaToken Projected service-account token for control-plane Kubernetes IdP dual-auth (not WIF token exchange)
-controlPlaneSaToken:
-  ## @param controlPlaneSaToken.enabled Mount a projected SA token at mountPath/token for control-plane dual-auth
-  enabled: true
-  ## @param controlPlaneSaToken.audience JWT audience; defaults to global.controlPlaneURL. Must match IdP Allowed Audiences.
-  audience: ""
-  ## @param controlPlaneSaToken.mountPath Directory mount path (token file is mountPath/token)
-  mountPath: /var/run/secrets/tfy
 ## @param extraVolumes Extra volumes
 extraVolumes: []
 ## @param extraVolumeMounts Extra volume mounts
@@ -522,7 +512,6 @@ env:
   TLS_MUTUAL: "{{ .Values.global.mTLS.enabled }}"
   TLS_DIR: /etc/tls/truefoundry
   TLS_MUTUAL_EXEMPT_PATHS: /,/health,/api/llm/health,/metrics
-  GATEWAY_INSTALLATION_NAME: '{{ .Values.global.gatewayInstallationName }}'
 ## serviceMonitor [object] Service monitor configuration
 serviceMonitor:
   ## @param serviceMonitor.enabled Enable service monitor
@@ -809,12 +798,3 @@ enableOtelBuffer: true
 ## @skip tfy-otel-buffer
 tfy-otel-buffer:
   additionalSinks: {}
-  ## Inbound OTLP HTTP connection rotation. Null for a key omits it and Vector keeps its default.
-  otelIn:
-    http:
-      keepalive:
-        maxConnectionAgeSecs: 10
-        maxConnectionAgeJitterFactor: 0.1
-  forward:
-    ## Send Connection: close on every control-plane export
-    closeConnection: true
