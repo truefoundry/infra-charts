@@ -21,7 +21,6 @@ spec:
         {{- include "mlfoundry-server.podLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "mlfoundry-server.serviceAccountName" . }}
-      automountServiceAccountToken: {{ .Values.mlfoundryServer.automountServiceAccountToken }}
       {{- with (include "truefoundry.podSecurityContext" (dict "local" .Values.mlfoundryServer.podSecurityContext "global" .Values.global.podSecurityContext)) }}
       securityContext:
         {{- . | nindent 8 }}
