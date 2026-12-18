@@ -81,7 +81,7 @@ image:
   ## @param image.repository Image repository
   repository: tfy-images/vector
   ## @param image.tag Image tag. Chainguard Vector, synced from cgr.dev/truefoundry.com/vector.
-  tag: 0.63.0
+  tag: 0.61.0
   ## @param image.pullPolicy Image pull policy
   pullPolicy: IfNotPresent
 ## The default image on tfy.jfrog.io/tfy-images is pullable anonymously, so no secret is needed.
@@ -132,11 +132,6 @@ forward:
   compression: gzip
   ## @param forward.timeoutSecs Request timeout in seconds
   timeoutSecs: 60
-  ## Caps Vector's adaptive request concurrency ceiling (default 200) so draining a disk backlog
-  ## after an outage still backs off on errors/latency without exhausting memory.
-  ## Passed to Vector as request.adaptive_concurrency.max_concurrency_limit (with concurrency: "adaptive").
-  ## @param forward.OtelBufferMaxConcurrentExports Max adaptive concurrency limit per replica for control-plane exports
-  OtelBufferMaxConcurrentExports: 32
   ## @param forward.retryInitialBackoffSecs Initial retry backoff in seconds
   retryInitialBackoffSecs: 1
   ## @param forward.retryMaxDurationSecs Max retry backoff in seconds (retries are unlimited)
@@ -235,11 +230,11 @@ persistence:
 ## after a control plane outage, which is CPU-bound (disk reads and gzip).
 resources:
   requests:
-    cpu: "1"
+    cpu: 500m
     memory: 1Gi
     ephemeral-storage: 256Mi
   limits:
-    cpu: "2"
+    cpu: "1"
     memory: 2Gi
     ephemeral-storage: 512Mi
 
@@ -288,14 +283,6 @@ securityContext:
       - ALL
 ## @param terminationGracePeriodSeconds Time to flush in-flight batches on shutdown
 terminationGracePeriodSeconds: 60
-## Vector exits as soon as it gets SIGTERM, while kube-proxy can keep routing new connections
-## to the pod until it rewrites iptables. That wait is up to iptables-min-sync-period, which
-## is 10s on the gateway clusters, so the sleep is longer than that window. The pod keeps
-## accepting connections until the rules drop it. Counts against terminationGracePeriodSeconds.
-## Uses the native sleep action (the Vector image has no shell), which needs Kubernetes 1.30+;
-## the hook is skipped on older clusters. 0 disables it.
-## @param preStopSleepSeconds Seconds to keep serving after the pod is marked terminating
-preStopSleepSeconds: 15
 
 ## serviceAccount Service account for the buffer pods
 serviceAccount:
