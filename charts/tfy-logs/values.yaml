@@ -144,7 +144,10 @@ victoria-logs-single:
 
             for_each(pod_labels) -> |key, value| {
               label_key = replace(replace(replace(key, ".", "_"), "/", "_"), "-", "_")
-              . = set!(., [label_key], string(value) ?? "")
+              # Trusted metadata used as stream identity must not be overwritten by pod labels
+              if !includes(["namespace", "pod", "container", "stream"], label_key) {
+                . = set!(., [label_key], string(value) ?? "")
+              }
             }
 
             # Clean up kubernetes metadata

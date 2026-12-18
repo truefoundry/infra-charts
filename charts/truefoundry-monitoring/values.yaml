@@ -281,7 +281,10 @@ logs:
 
 
                 label_key = replace(replace(replace(key, ".", "_"), "/", "_"), "-", "_")
-                . = set!(., [label_key], string(value) ?? "")
+                # Trusted metadata used as stream identity must not be overwritten by pod labels
+                if !includes(["namespace", "pod", "container", "stream"], label_key) {
+                  . = set!(., [label_key], string(value) ?? "")
+                }
               }
 
               del(.kubernetes)
