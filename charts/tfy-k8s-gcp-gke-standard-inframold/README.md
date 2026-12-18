@@ -160,6 +160,7 @@ Inframold, the superchart that configure your cluster on gcp for truefoundry.
 | `istio.base.syncPolicy`                 | ArgoCD syncPolicy for the istio-base Application        | `{}`    |
 | `istio.awsElbControllerChecker.enabled` | Flag to enable AWS ELB Controller Checker               | `false` |
 | `istio.gateway.annotations`             | Annotations for Istio Gateway                           | `{}`    |
+| `istio.gateway.enabled`                 | Flag to enable Istio Gateway                            | `true`  |
 | `istio.gateway.affinity`                | Affinity for the gateway pods                           | `{}`    |
 | `istio.gateway.tolerations`             | Tolerations for the gateway pods                        | `[]`    |
 | `istio.gateway.valuesOverride`          | Config override from default config values              | `{}`    |
@@ -167,13 +168,13 @@ Inframold, the superchart that configure your cluster on gcp for truefoundry.
 
 ### istio discovery parameters
 
-| Name                             | Description                                           | Value                  |
-| -------------------------------- | ----------------------------------------------------- | ---------------------- |
-| `istio.discovery.hub`            | Hub for the istio image                               | `gcr.io/istio-release` |
-| `istio.discovery.tolerations`    | Tolerations for Istio Discovery                       | `[]`                   |
-| `istio.discovery.affinity`       | Affinity for Istio Discovery                          | `{}`                   |
-| `istio.discovery.valuesOverride` | Config override from default config values            | `{}`                   |
-| `istio.discovery.syncPolicy`     | ArgoCD syncPolicy for the istio-discovery Application | `{}`                   |
+| Name                             | Description                                           | Value                                   |
+| -------------------------------- | ----------------------------------------------------- | --------------------------------------- |
+| `istio.discovery.hub`            | Hub for the istio image                               | `tfy.jfrog.io/tfy-images/istio-release` |
+| `istio.discovery.tolerations`    | Tolerations for Istio Discovery                       | `[]`                                    |
+| `istio.discovery.affinity`       | Affinity for Istio Discovery                          | `{}`                                    |
+| `istio.discovery.valuesOverride` | Config override from default config values            | `{}`                                    |
+| `istio.discovery.syncPolicy`     | ArgoCD syncPolicy for the istio-discovery Application | `{}`                                    |
 
 ### istio tfyGateway parameters
 

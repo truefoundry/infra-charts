@@ -13,6 +13,328 @@ clusterScopedResourcePolicy:
           - rbac.authorization.k8s.io/v1
     errorMessage: "ClusterRole and ClusterRoleBinding are not allowed"
     action: deny
+  # Cluster-scoped kinds are applied cluster-wide even when metadata.namespace is set.
+  # apiVersion values ending in / match every version of that API group, so namespaced
+  # CRDs that reuse a kind name in another group stay allowed. Explicit versions keep
+  # the same kinds denied on servers that still match apiVersion exactly.
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - Namespace
+          - Node
+          - PersistentVolume
+          - ComponentStatus
+      - key: apiVersion
+        operator: In
+        values:
+          - v1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - ClusterRole
+          - ClusterRoleBinding
+      - key: apiVersion
+        operator: In
+        values:
+          - rbac.authorization.k8s.io/
+          - rbac.authorization.k8s.io/v1
+          - rbac.authorization.k8s.io/v1beta1
+          - rbac.authorization.k8s.io/v1alpha1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - CustomResourceDefinition
+      - key: apiVersion
+        operator: In
+        values:
+          - apiextensions.k8s.io/
+          - apiextensions.k8s.io/v1
+          - apiextensions.k8s.io/v1beta1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - APIService
+      - key: apiVersion
+        operator: In
+        values:
+          - apiregistration.k8s.io/
+          - apiregistration.k8s.io/v1
+          - apiregistration.k8s.io/v1beta1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - MutatingWebhookConfiguration
+          - ValidatingWebhookConfiguration
+          - ValidatingAdmissionPolicy
+          - ValidatingAdmissionPolicyBinding
+          - MutatingAdmissionPolicy
+          - MutatingAdmissionPolicyBinding
+      - key: apiVersion
+        operator: In
+        values:
+          - admissionregistration.k8s.io/
+          - admissionregistration.k8s.io/v1
+          - admissionregistration.k8s.io/v1beta1
+          - admissionregistration.k8s.io/v1alpha1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - CertificateSigningRequest
+          - ClusterTrustBundle
+      - key: apiVersion
+        operator: In
+        values:
+          - certificates.k8s.io/
+          - certificates.k8s.io/v1
+          - certificates.k8s.io/v1beta1
+          - certificates.k8s.io/v1alpha1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - CSIDriver
+          - CSINode
+          - StorageClass
+          - VolumeAttachment
+      - key: apiVersion
+        operator: In
+        values:
+          - storage.k8s.io/
+          - storage.k8s.io/v1
+          - storage.k8s.io/v1beta1
+          - storage.k8s.io/v1alpha1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - VolumeSnapshotClass
+          - VolumeSnapshotContent
+      - key: apiVersion
+        operator: In
+        values:
+          - snapshot.storage.k8s.io/
+          - snapshot.storage.k8s.io/v1
+          - snapshot.storage.k8s.io/v1beta1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - IngressClass
+          - IPAddress
+          - ServiceCIDR
+          - ClusterCIDR
+      - key: apiVersion
+        operator: In
+        values:
+          - networking.k8s.io/
+          - networking.k8s.io/v1
+          - networking.k8s.io/v1beta1
+          - networking.k8s.io/v1alpha1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - PriorityClass
+      - key: apiVersion
+        operator: In
+        values:
+          - scheduling.k8s.io/
+          - scheduling.k8s.io/v1
+          - scheduling.k8s.io/v1beta1
+          - scheduling.k8s.io/v1alpha1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - RuntimeClass
+      - key: apiVersion
+        operator: In
+        values:
+          - node.k8s.io/
+          - node.k8s.io/v1
+          - node.k8s.io/v1beta1
+          - node.k8s.io/v1alpha1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - FlowSchema
+          - PriorityLevelConfiguration
+      - key: apiVersion
+        operator: In
+        values:
+          - flowcontrol.apiserver.k8s.io/
+          - flowcontrol.apiserver.k8s.io/v1
+          - flowcontrol.apiserver.k8s.io/v1beta1
+          - flowcontrol.apiserver.k8s.io/v1beta2
+          - flowcontrol.apiserver.k8s.io/v1beta3
+          - flowcontrol.apiserver.k8s.io/v1alpha1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - PodSecurityPolicy
+      - key: apiVersion
+        operator: In
+        values:
+          - policy/
+          - extensions/
+          - policy/v1beta1
+          - extensions/v1beta1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - ResourceSlice
+          - DeviceClass
+      - key: apiVersion
+        operator: In
+        values:
+          - resource.k8s.io/
+          - resource.k8s.io/v1
+          - resource.k8s.io/v1beta1
+          - resource.k8s.io/v1beta2
+          - resource.k8s.io/v1alpha3
+          - resource.k8s.io/v1alpha2
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - GatewayClass
+      - key: apiVersion
+        operator: In
+        values:
+          - gateway.networking.k8s.io/
+          - gateway.networking.k8s.io/v1
+          - gateway.networking.k8s.io/v1beta1
+          - gateway.networking.k8s.io/v1alpha2
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - ClusterIssuer
+      - key: apiVersion
+        operator: In
+        values:
+          - cert-manager.io/
+          - cert-manager.io/v1
+          - cert-manager.io/v1beta1
+          - cert-manager.io/v1alpha2
+          - cert-manager.io/v1alpha3
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - ClusterSecretStore
+      - key: apiVersion
+        operator: In
+        values:
+          - external-secrets.io/
+          - external-secrets.io/v1
+          - external-secrets.io/v1beta1
+          - external-secrets.io/v1alpha1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - ClusterPolicy
+          - ClusterAdmissionReport
+      - key: apiVersion
+        operator: In
+        values:
+          - kyverno.io/
+          - kyverno.io/v1
+          - kyverno.io/v2
+          - kyverno.io/v2beta1
+          - kyverno.io/v1alpha1
+          - kyverno.io/v2alpha1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - ClusterPolicyReport
+      - key: apiVersion
+        operator: In
+        values:
+          - wgpolicyk8s.io/
+          - wgpolicyk8s.io/v1alpha2
+          - wgpolicyk8s.io/v1alpha1
+          - wgpolicyk8s.io/v1beta1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - TokenReview
+          - SelfSubjectReview
+      - key: apiVersion
+        operator: In
+        values:
+          - authentication.k8s.io/
+          - authentication.k8s.io/v1
+          - authentication.k8s.io/v1beta1
+          - authentication.k8s.io/v1alpha1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
+  - match:
+      - key: kind
+        operator: In
+        values:
+          - SubjectAccessReview
+          - SelfSubjectAccessReview
+          - SelfSubjectRulesReview
+      - key: apiVersion
+        operator: In
+        values:
+          - authorization.k8s.io/
+          - authorization.k8s.io/v1
+          - authorization.k8s.io/v1beta1
+          - authorization.k8s.io/v1alpha1
+    errorMessage: "Cluster-scoped resources are not allowed"
+    action: deny
 # crossNamespaceResourcePolicy is used to define the validation rules for resources that are not allowed
 # to be created in other namespaces
 crossNamespaceResourcePolicy:
