@@ -196,11 +196,13 @@ data:
         # for non gateway spans, tfytenantname is must, if not present, then drop the span
         # for gateway spans, tfy.request.tenant_name is must, if not present, then drop the span
         # for gateway spans, tfy.request.tenant_name must be equal to tfytenantname, if tfytenantname is present
+        # for all spans, a tfy.request.tenant_name that is set must equal tfytenantname (prevents cross-tenant injection)
         traces:
           span:
             - '(resource.attributes["istfyllmgateway"] == "false" and resource.attributes["tfytenantname"] == "")'
             - '(resource.attributes["istfyllmgateway"] == "true" and attributes["tfy.request.tenant_name"] == "")'
             - '(resource.attributes["istfyllmgateway"] == "true" and resource.attributes["tfytenantname"] != "" and attributes["tfy.request.tenant_name"] != resource.attributes["tfytenantname"])'
+            - '(resource.attributes["tfytenantname"] != "" and attributes["tfy.request.tenant_name"] != nil and attributes["tfy.request.tenant_name"] != resource.attributes["tfytenantname"])'
       transform:
         error_mode: ignore
         trace_statements:
@@ -238,6 +240,7 @@ data:
             - '(resource.attributes["istfyllmgateway"] == "false" and resource.attributes["tfytenantname"] == "")'
             - '(resource.attributes["istfyllmgateway"] == "true" and attributes["tenant_name"] == "")'
             - '(resource.attributes["istfyllmgateway"] == "true" and resource.attributes["tfytenantname"] != "" and attributes["tenant_name"] != resource.attributes["tfytenantname"])'
+            - '(resource.attributes["tfytenantname"] != "" and attributes["tenant_name"] != nil and attributes["tenant_name"] != resource.attributes["tfytenantname"])'
     service:
       telemetry:
         logs:
