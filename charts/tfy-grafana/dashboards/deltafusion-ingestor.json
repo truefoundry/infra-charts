@@ -80,279 +80,6 @@
         "x": 0,
         "y": 0
       },
-      "id": 32,
-      "panels": [],
-      "title": "Live logs",
-      "type": "row"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisBorderShow": false,
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "barWidthFactor": 0.6,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "insertNulls": false,
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "auto",
-            "spanNulls": false,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green"
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          },
-          "unit": "ms"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 1
-      },
-      "id": 31,
-      "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "hideZeros": false,
-          "mode": "single",
-          "sort": "none"
-        }
-      },
-      "pluginVersion": "12.0.2",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DS_PROMETHEUS}"
-          },
-          "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum(rate(read_batches_from_file_duration_ms_bucket{namespace=\"$namespace\", pod=~\"$podpattern\"}[$__rate_interval])) by (le))",
-          "range": true,
-          "refId": "A",
-          "legendFormat": "P95"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DS_PROMETHEUS}"
-          },
-          "editorMode": "code",
-          "expr": "histogram_quantile(0.99, sum(rate(read_batches_from_file_duration_ms_bucket{namespace=\"$namespace\", pod=~\"$podpattern\"}[$__rate_interval])) by (le))",
-          "range": true,
-          "refId": "B",
-          "legendFormat": "P99"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DS_PROMETHEUS}"
-          },
-          "editorMode": "code",
-          "expr": "histogram_quantile(0.75, sum(rate(read_batches_from_file_duration_ms_bucket{namespace=\"$namespace\", pod=~\"$podpattern\"}[$__rate_interval])) by (le))",
-          "range": true,
-          "refId": "C",
-          "legendFormat": "P75"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DS_PROMETHEUS}"
-          },
-          "editorMode": "code",
-          "expr": "histogram_quantile(0.50, sum(rate(read_batches_from_file_duration_ms_bucket{namespace=\"$namespace\", pod=~\"$podpattern\"}[$__rate_interval])) by (le))",
-          "range": true,
-          "refId": "D",
-          "legendFormat": "P50"
-        }
-      ],
-      "title": "Read File Latency",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisBorderShow": false,
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "barWidthFactor": 0.6,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "insertNulls": false,
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "auto",
-            "spanNulls": false,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green"
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          },
-          "unit": "ms"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 1
-      },
-      "id": 30,
-      "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "hideZeros": false,
-          "mode": "single",
-          "sort": "none"
-        }
-      },
-      "pluginVersion": "12.0.2",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DS_PROMETHEUS}"
-          },
-          "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum(rate(collect_file_paths_duration_ms_bucket{namespace=\"$namespace\", pod=~\"$podpattern\"}[$__rate_interval])) by (le))",
-          "range": true,
-          "refId": "A",
-          "legendFormat": "P95"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DS_PROMETHEUS}"
-          },
-          "editorMode": "code",
-          "expr": "histogram_quantile(0.99, sum(rate(collect_file_paths_duration_ms_bucket{namespace=\"$namespace\", pod=~\"$podpattern\"}[$__rate_interval])) by (le))",
-          "range": true,
-          "refId": "B",
-          "legendFormat": "P99"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DS_PROMETHEUS}"
-          },
-          "editorMode": "code",
-          "expr": "histogram_quantile(0.75, sum(rate(collect_file_paths_duration_ms_bucket{namespace=\"$namespace\", pod=~\"$podpattern\"}[$__rate_interval])) by (le))",
-          "range": true,
-          "refId": "C",
-          "legendFormat": "P75"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DS_PROMETHEUS}"
-          },
-          "editorMode": "code",
-          "expr": "histogram_quantile(0.50, sum(rate(collect_file_paths_duration_ms_bucket{namespace=\"$namespace\", pod=~\"$podpattern\"}[$__rate_interval])) by (le))",
-          "range": true,
-          "refId": "D",
-          "legendFormat": "P50"
-        }
-      ],
-      "title": "Collect files latency",
-      "type": "timeseries"
-    },
-    {
-      "collapsed": false,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 9
-      },
       "id": 23,
       "panels": [],
       "title": "CPU, Memory, Network, Disk",
@@ -421,7 +148,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 10
+        "y": 1
       },
       "id": 1,
       "options": {
@@ -539,7 +266,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 10
+        "y": 1
       },
       "id": 2,
       "options": {
@@ -657,7 +384,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 18
+        "y": 9
       },
       "id": 3,
       "options": {
@@ -764,7 +491,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 18
+        "y": 9
       },
       "id": 4,
       "options": {
@@ -871,7 +598,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 26
+        "y": 17
       },
       "id": 28,
       "options": {
@@ -967,7 +694,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 26
+        "y": 17
       },
       "id": 10,
       "options": {
@@ -1096,7 +823,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 34
+        "y": 25
       },
       "id": 11,
       "options": {
@@ -1135,7 +862,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 42
+        "y": 33
       },
       "id": 24,
       "panels": [],
@@ -1205,7 +932,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 43
+        "y": 34
       },
       "id": 8,
       "options": {
@@ -1301,7 +1028,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 43
+        "y": 34
       },
       "id": 7,
       "options": {
@@ -1419,7 +1146,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 51
+        "y": 42
       },
       "id": 5,
       "options": {
@@ -1515,7 +1242,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 51
+        "y": 42
       },
       "id": 6,
       "options": {
@@ -1554,7 +1281,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 59
+        "y": 50
       },
       "id": 25,
       "panels": [],
@@ -1624,7 +1351,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 60
+        "y": 51
       },
       "id": 18,
       "options": {
@@ -1722,7 +1449,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 60
+        "y": 51
       },
       "id": 17,
       "options": {
@@ -1859,7 +1586,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 68
+        "y": 59
       },
       "id": 20,
       "options": {
@@ -1956,7 +1683,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 68
+        "y": 59
       },
       "id": 22,
       "options": {
@@ -2053,7 +1780,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 76
+        "y": 67
       },
       "id": 21,
       "options": {
@@ -2160,7 +1887,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 76
+        "y": 67
       },
       "id": 29,
       "options": {
@@ -2200,7 +1927,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 84
+        "y": 75
       },
       "id": 26,
       "panels": [],
@@ -2271,7 +1998,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 85
+        "y": 76
       },
       "id": 16,
       "options": {
@@ -2409,7 +2136,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 85
+        "y": 76
       },
       "id": 15,
       "options": {
@@ -2547,7 +2274,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 93
+        "y": 84
       },
       "id": 14,
       "options": {
@@ -2696,7 +2423,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 93
+        "y": 84
       },
       "id": 19,
       "options": {
@@ -2736,7 +2463,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 101
+        "y": 92
       },
       "id": 27,
       "panels": [],
@@ -2806,7 +2533,7 @@
         "h": 6,
         "w": 24,
         "x": 0,
-        "y": 102
+        "y": 93
       },
       "id": 9,
       "options": {
@@ -2902,7 +2629,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 108
+        "y": 99
       },
       "id": 12,
       "options": {
@@ -2943,7 +2670,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 116
+        "y": 107
       },
       "id": 13,
       "options": {
