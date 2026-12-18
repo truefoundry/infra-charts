@@ -24,7 +24,7 @@ global:
   controlPlaneURL: >-
     http://tfy-proxy:8080
   ## @param global.controlPlaneChartVersion Version of control-plane chart
-  controlPlaneChartVersion: 0.190.0
+  controlPlaneChartVersion: 0.190.1
   ## global.multitenant Multitenant control plane configuration
   multitenant:
     ## @param global.multitenant.enabled Enable multitenant env injection
@@ -99,7 +99,7 @@ global:
     ## @param global.proxy.enforceSecurityHeaders Bool to enforce security headers for the proxy
     enforceSecurityHeaders: true
     ## @param global.proxy.contentSecurityPolicy Content-Security-Policy header value used when enforceSecurityHeaders is true. When CORS allowedOrigins lists concrete origins, frame-ancestors is appended automatically (and X-Frame-Options SAMEORIGIN is omitted) so those origins can embed the control plane. Include frame-ancestors yourself to override.
-    contentSecurityPolicy: "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://widget.usepylon.com; worker-src 'self' blob:;"
+    contentSecurityPolicy: "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://widget.usepylon.com https://js.stripe.com; worker-src 'self' blob:;"
     ## @param global.proxy.servicefoundryServerHost Servicefoundry server host for service routing
     servicefoundryServerHost: >-
       {{ .Release.Name }}-servicefoundry-server
@@ -474,6 +474,12 @@ metricsV2:
 tracesV2:
   ## @param tracesV2.enabled Finish migration to traces_v2 (ingest, compact, and query via traces_v2 only)
   enabled: false
+## @section truerouter TrueFoundry Credits (managed models and guardrails paid from prepaid credit)
+truerouter:
+  ## @param truerouter.enabled Offer TrueFoundry Credits to tenant admins and keep the TrueFoundry managed provider account's gateway token refreshed
+  enabled: false
+  ## @param truerouter.billingURL TrueRouter billing URL the control plane calls for credits and gateway tokens
+  billingURL: "https://truerouter-billing-webhook.app.prod-ctl-aws-euwest1.external.truefoundry.tech"
 ###################################################################################################################
 #################### Network policy for Truefoundry Control Plane(truefoundry namespace) ##########################
 ###################################################################################################################
@@ -1598,6 +1604,9 @@ servicefoundryServer:
     USE_TRACES_V2_FOR_DELTAFUSION: '{{ .Values.tracesV2.enabled }}'
     TRACES_V2_ENABLED_TENANTS: '{{ if .Values.tracesV2.enabled }}all-tenants{{ end }}'
     FE_ENABLE_FLEXIBLE_MODEL_METRICS: '{{ .Values.global.modelMetricsMigration.complete }}'
+    ENABLE_TRUEROUTER: '{{ if .Values.truerouter.enabled }}true{{ end }}'
+    FE_ENABLE_TRUEROUTER: '{{ if .Values.truerouter.enabled }}true{{ end }}'
+    TRUEROUTER_BILLING_URL: '{{ .Values.truerouter.billingURL }}'
     FE_ENABLE_CONNECT: 'true'
     LICENSE_JWT: '{{ .Values.global.licenseJwt }}'
     SUPPORT_JWT_JWKS: '{{ .Values.global.supportJwtJwks }}'
@@ -1968,6 +1977,7 @@ tfyK8sController:
     TLS_MUTUAL_EXEMPT_PATHS: /health,/metrics
     MODEL_CONFIG_SYNC_CRON_INTERVAL: '*/2 * * * *'
     RUN_GMM_MIGRATION: "{{ not .Values.global.modelMetricsMigration.complete }}"
+    RUN_TRUEROUTER_TOKEN_REFRESH_CRON: "{{ .Values.truerouter.enabled }}"
 ###################################################################################################################
 ####################################### Sfy Manifest Service ######################################################
 ###################################################################################################################
@@ -3564,7 +3574,7 @@ tfy-llm-gateway:
     ## tfy-llm-gateway.proxy.image Image override for the TLS sidecar
     image:
       ## @param tfy-llm-gateway.proxy.image.tag Tag for the gateway TLS sidecar (tfy-proxy)
-      tag: "v0.190.0"
+      tag: "v0.190.1"
   ## tfy-llm-gateway.redis Redis subchart overrides for the LLM gateway
   redis:
     ## @skip tfy-llm-gateway.redis.networkPolicy NetworkPolicy configuration for the gateway's Redis (disabled)
@@ -4646,7 +4656,7 @@ tfyProxy:
     ## @param tfyProxy.image.repository Image repository for the tfyProxy (without registry)
     repository: "tfy-private-images/tfy-proxy"
     ## @param tfyProxy.image.tag Image tag for the tfyProxy
-    tag: "v0.190.0"
+    tag: "v0.190.1"
   ## @param tfyProxy.logLevel Log level for the tfyProxy (possible values: debug, info, warn, error, panic, fatal)
   logLevel: info
   ## tfyProxy.clientIp Real client IP preservation. Caddy v2.7+ trusts nothing by default and rewrites outbound X-Forwarded-For to only the immediate socket peer, so downstream services see the istio-gateway pod IP instead of the real client.
