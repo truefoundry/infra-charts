@@ -21,7 +21,6 @@ spec:
         {{- include "tfy-k8s-controller.podLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "tfy-k8s-controller.serviceAccountName" . }}
-      automountServiceAccountToken: {{ .Values.tfyK8sController.automountServiceAccountToken }}
       {{- with (include "truefoundry.podSecurityContext" (dict "local" .Values.tfyK8sController.podSecurityContext "global" .Values.global.podSecurityContext)) }}
       securityContext:
         {{- . | nindent 8 }}

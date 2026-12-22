@@ -30,7 +30,6 @@ spec:
         {{- include "tfy-proxy.podLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "tfy-proxy.serviceAccountName" . }}
-      automountServiceAccountToken: {{ .Values.tfyProxy.automountServiceAccountToken }}
       {{- with (include "truefoundry.podSecurityContext" (dict "local" .Values.tfyProxy.podSecurityContext "global" .Values.global.podSecurityContext)) }}
       securityContext:
         {{- . | nindent 8 }}
