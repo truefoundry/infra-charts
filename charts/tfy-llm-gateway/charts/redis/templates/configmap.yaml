@@ -61,7 +61,10 @@ data:
     {{- $userPassword := .password | default "" }}
     {{- if $userSecret }}
     {{- $secretPassword := include "common.secrets.get" (dict "secret" $userSecret "key" .username "context" $) }}
-    user {{ .username }} {{ default "on" .enabled }} {{ if $secretPassword }}#{{ sha256sum $secretPassword }}{{ else }}nopass{{ end }} {{ default "~*" .keys }} {{ default "&*" .channels }} {{ default "+@all" .commands }}
+    {{- if not $secretPassword }}
+    {{- fail (printf "auth.acl.userSecret %s has no non-empty key %s; refusing to render a passwordless ACL user" $userSecret .username) }}
+    {{- end }}
+    user {{ .username }} {{ default "on" .enabled }} #{{ sha256sum $secretPassword }} {{ default "~*" .keys }} {{ default "&*" .channels }} {{ default "+@all" .commands }}
     {{- else }}
     user {{ .username }} {{ default "on" .enabled }} {{ if $userPassword }}#{{ sha256sum $userPassword }}{{ else }}nopass{{ end }} {{ default "~*" .keys }} {{ default "&*" .channels }} {{ default "+@all" .commands }}
     {{- end }}

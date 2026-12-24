@@ -1,3 +1,23 @@
+# Control-plane UI is served by servicefoundry-server
+
+tfy-proxy no longer `file_server`s the SPA. The catch-all (`/*`) reverse_proxies to
+servicefoundry-server after the NATS websocket rule. Named routes (`/api/svc`, `/api/llm`, …)
+are unchanged.
+
+**Image:** `tfyProxy` (and the LLM gateway TLS sidecar) default to the standalone Caddy image
+`tfy.jfrog.io/tfy-images/caddy:2.11.9-dev` — the same image `tfy-cloudflared` uses for its Caddy
+router — instead of `tfy-private-images/tfy-proxy` (which bundled SPA assets). The chart sets
+`command: [/usr/bin/caddy]` + `run --config /etc/caddy/Caddyfile` to match that image’s entrypoint.
+
+**Before upgrading:**
+
+- Deploy an SFY image that bakes the SPA (`/app/client`) and serves it (`SERVE_FRONTEND=true`).
+- If you use `proxyConfigOverride` or `existingProxyConfigMapName`, update that Caddyfile the same
+  way (drop SPA `file_server` / `try_files`; proxy leftovers to SFY).
+- `tfyProxy.staticCacheHeaders` is removed; Nest (or your CDN) owns UI cache headers now.
+
+---
+
 # tfy-proxy restarts when its Caddyfile changes
 
 tfy-proxy pods now carry a `checksum/config` annotation: a hash of the Caddyfile the chart renders.
