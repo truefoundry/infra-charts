@@ -189,9 +189,8 @@ data:
       import security_headers
 
       {{- end }}
-      # Serve static files
+      # UI is reverse_proxied to servicefoundry-server (no SPA file_server in this image).
       encode zstd gzip
-      root * /usr/share/caddy
 
       {{- if .Values.global.proxy.cors.enabled }}
       import cors
@@ -232,9 +231,13 @@ data:
       handle /api/svc/internal/* {
         respond "Forbidden: Internal APIs are restricted from external users." 403
       }
+      # The catch-all proxies unprefixed paths to servicefoundry-server too.
+      handle /internal/* {
+        respond "Forbidden: Internal APIs are restricted from external users." 403
+      }
       {{- end }}
 
-      @svc_metrics path /api/svc/metrics /api/svc/metrics/
+      @svc_metrics path /api/svc/metrics /api/svc/metrics/ /metrics /metrics/
       handle @svc_metrics {
         respond "Forbidden: Metrics endpoint is restricted from external users." 403
       }
@@ -634,11 +637,7 @@ data:
         {{- include "tfy-proxy.natsUpstreamOpts" . }}
       }
 
-      # Catch-all: WS first, then assets, then SPA
-      {{- /* Temporary flag: once staticCacheHeaders is on everywhere, drop it and the else branch. */}}
-      {{- if .Values.tfyProxy.staticCacheHeaders }}
-      # route keeps directive order: without it try_files runs before the
-      # assets handler and a missing chunk returns 200 text/html.
+      # Catch-all: WS → NATS first, then SPA + leftovers → servicefoundry-server (SERVE_FRONTEND).
       handle /* {
         route {
           @websocket {
@@ -649,53 +648,9 @@ data:
           reverse_proxy @websocket {{ tpl .Values.global.proxy.tfyNats.host . }}:{{ .Values.global.proxy.tfyNats.port }}
           {{- include "tfy-proxy.natsUpstreamOpts" . }}
 
-          @assets {
-            path /assets/*
-          }
-
-          handle @assets {
-            # Only content-hashed files belong under /assets/. no-store is the default so a
-            # 404 mid-rollout is not kept by a CDN; a found file (2xx or 304) replaces it.
-            # `match status 404` would not work: file_server errors bypass response matchers.
-            header Cache-Control "no-store"
-            header Cache-Control "public, max-age=31536000, immutable" {
-              match status 2xx 304
-            }
-            try_files {path} {path}/
-            file_server
-          }
-
-          # No response matcher: a 304 has no Content-Type, so matching on text/html would
-          # drop no-cache from revalidations.
-          header Cache-Control "no-cache"
-
-          try_files {path} /index.html
-          file_server
+          reverse_proxy {{ tpl .Values.global.proxy.servicefoundryServerHost . }}:{{ .Values.servicefoundryServer.service.port }}{{- include "tfy-proxy.upstreamOpts" . }}
         }
       }
-      {{- else }}
-      handle /* {
-        @websocket {
-          header_regexp Connection (?i).*upgrade.*
-          header Upgrade websocket
-        }
-
-        reverse_proxy @websocket {{ tpl .Values.global.proxy.tfyNats.host . }}:{{ .Values.global.proxy.tfyNats.port }}
-        {{- include "tfy-proxy.natsUpstreamOpts" . }}
-
-        @assets {
-          path /assets/*
-        }
-
-        handle @assets {
-          try_files {path} {path}/
-          file_server
-        }
-
-        try_files {path} /index.html
-        file_server
-      }
-      {{- end }}
     }
   {{- end }}
 {{- end -}}

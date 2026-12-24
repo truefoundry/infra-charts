@@ -133,3 +133,36 @@ entry must set nameOverride or fullnameOverride. Usage: dict
 {{- $ctx := dict "Values" $newValues "Release" $root.Release "Chart" $root.Chart "Capabilities" $root.Capabilities "Template" $root.Template "Files" $root.Files -}}
 {{- include "deltafusion-compaction.cronJob" $ctx -}}
 {{- end -}}
+
+{{/*
+Comma-separated list of Delta tables for the vacuum full job. Mirrors the tables
+the ingestor writes: `traces` is included until tracesV2.enabled, and
+`gateway_model_metrics` until global.modelMetricsMigration.complete.
+*/}}
+{{- define "deltafusion-compaction.vacuumFullTables" -}}
+{{- $tables := list -}}
+{{- if not .Values.tracesV2.enabled -}}
+{{- $tables = append $tables "traces" -}}
+{{- end -}}
+{{- $tables = concat $tables (list "traces_v2" "gateway_request_metrics") -}}
+{{- if not .Values.global.modelMetricsMigration.complete -}}
+{{- $tables = append $tables "gateway_model_metrics" -}}
+{{- end -}}
+{{- $tables = concat $tables (list "gateway_real_model_metrics" "gateway_virtual_model_metrics" "gateway_mcp_metrics" "gateway_guardrail_metrics" "gateway_config_metrics" "gateway_feedbacks" "gateway_agent_metrics") -}}
+{{- join "," $tables -}}
+{{- end -}}
+
+{{/*
+Render the opt-in vacuum full CronJob as an additional compaction job. Settings
+come from deltaFusionCompaction.vacuumFullJob; COMPACTION_TABLES is computed
+unless vacuumFullJob.env.COMPACTION_TABLES is set.
+*/}}
+{{- define "deltafusion-compaction.vacuumFullCronJob" -}}
+{{- $jobOverride := deepCopy (.Values.deltaFusionCompaction.vacuumFullJob | default dict) -}}
+{{- $env := $jobOverride.env | default dict -}}
+{{- if not $env.COMPACTION_TABLES -}}
+{{- $_ := set $env "COMPACTION_TABLES" (include "deltafusion-compaction.vacuumFullTables" .) -}}
+{{- end -}}
+{{- $_ := set $jobOverride "env" $env -}}
+{{- include "deltafusion-compaction.additionalCronJob" (dict "root" . "jobKey" "vacuum-full" "jobOverride" $jobOverride) -}}
+{{- end -}}

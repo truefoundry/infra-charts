@@ -24,7 +24,7 @@ global:
   controlPlaneURL: >-
     http://tfy-proxy:8080
   ## @param global.controlPlaneChartVersion Version of control-plane chart
-  controlPlaneChartVersion: 0.190.10
+  controlPlaneChartVersion: 0.191.0
   ## global.multitenant Multitenant control plane configuration
   multitenant:
     ## @param global.multitenant.enabled Enable multitenant env injection
@@ -219,6 +219,10 @@ global:
     ## @param global.database.username Control plane database username when dev mode is not enabled
     username: ""
     ## @param global.database.password Control plane database password when dev mode is not enabled
+    password: ""
+  ## global.redis Shared settings for every bundled Redis
+  redis:
+    ## @param global.redis.password Password for the bundled Redis instances, both the control plane's and the gateway's. Empty means each one generates its own on first install and keeps it across upgrades by reading it back from its Secret. That read needs a live cluster, so GitOps installs that render with `helm template` must set this to keep the password stable.
     password: ""
   ## @param global.tfyApiKey API key for truefoundry
   tfyApiKey: ""
@@ -1049,7 +1053,7 @@ mlfoundryServer:
     ## @param mlfoundryServer.image.repository Image repository for the mlfoundry server (without registry)
     repository: "tfy-private-images/mlfoundry-server"
     ## @param mlfoundryServer.image.tag Image tag for the mlfoundry server
-    tag: "v0.190.0"
+    tag: "v0.191.0"
   ## @skip mlfoundryServer.replicaCount Number of replicas for the mlfoundry server
   # replicaCount: 1
   ## @param mlfoundryServer.environmentName Environment name for the mlfoundry server
@@ -1379,7 +1383,7 @@ servicefoundryServer:
     ## @param servicefoundryServer.image.repository Image repository for the servicefoundry server (without registry)
     repository: "tfy-private-images/servicefoundry-server"
     ## @param servicefoundryServer.image.tag Image tag for the servicefoundry server
-    tag: "v0.190.8"
+    tag: "v0.191.0"
   ## @param servicefoundryServer.environmentName Environment name for the servicefoundry server
   environmentName: default
   ## @param servicefoundryServer.envSecretName Secret name for the servicefoundry server environment variables
@@ -1673,7 +1677,7 @@ sparkHistoryServer:
     ## @param sparkHistoryServer.image.repository Image repository for the spark history server (without registry)
     repository: "tfy-private-images/spark-history-server"
     ## @param sparkHistoryServer.image.tag Image tag for the spark history server
-    tag: "v0.190.0"
+    tag: "v0.191.0"
   ## @param sparkHistoryServer.environmentName Environment name for the spark history server
   environmentName: default
   ## @param sparkHistoryServer.envSecretName Secret name for the spark history server environment variables
@@ -1828,7 +1832,7 @@ tfyK8sController:
     ## @param tfyK8sController.image.repository Image repository for the tfyK8sController (without registry)
     repository: "tfy-private-images/tfy-k8s-controller"
     ## @param tfyK8sController.image.tag Image tag for the tfyK8sController
-    tag: "v0.190.2"
+    tag: "v0.191.0"
   ## @param tfyK8sController.environmentName Environment name for tfyK8sController
   environmentName: default
   ## @param tfyK8sController.envSecretName Secret name for the tfyK8sController environment variables
@@ -1999,7 +2003,7 @@ sfyManifestService:
     ## @param sfyManifestService.image.repository Image repository for the sfy manifest service (without registry)
     repository: "tfy-private-images/sfy-manifest-service"
     ## @param sfyManifestService.image.tag Image tag for the sfy manifest service
-    tag: "v0.190.0"
+    tag: "v0.191.0"
   ## @skip sfyManifestService.replicaCount Number of replicas for the sfy manifest service
   # replicaCount: 1
   ## @param sfyManifestService.environmentName Environment name for the sfy manifest service
@@ -2182,7 +2186,7 @@ tfyInfraManager:
     ## @param tfyInfraManager.image.repository Image repository for the tfy infra manager image (without registry)
     repository: "tfy-private-images/tfy-infra-manager"
     ## @param tfyInfraManager.image.tag Image tag for the tfy infra manager image
-    tag: "v0.190.0"
+    tag: "v0.191.0"
   ## @skip tfyInfraManager.replicaCount Number of replicas for the tfy infra manager
   # replicaCount: 1
   ## @param tfyInfraManager.environmentName Environment name for the tfy infra manager
@@ -2921,7 +2925,7 @@ tfyController:
     ## @param tfyController.image.repository Image repository for the tfyController (without registry)
     repository: "tfy-private-images/tfy-controller"
     ## @param tfyController.image.tag Image tag for the tfyController
-    tag: v0.190.0
+    tag: v0.191.0
   ## @param tfyController.environmentName Environment name for the tfyController
   environmentName: default
   ## @param tfyController.envSecretName Secret name for the tfyController environment variables
@@ -3086,7 +3090,7 @@ tfyWorkflowAdmin:
     ## @param tfyWorkflowAdmin.image.repository Image repository for the tfyWorkflowAdmin (without registry)
     repository: "tfy-private-images/tfy-workflow-admin"
     ## @param tfyWorkflowAdmin.image.tag Image tag for the tfyWorkflowAdmin
-    tag: v0.190.0
+    tag: v0.191.0
   ## @skip tfyWorkflowAdmin.replicaCount Number of replicas for the tfyWorkflowAdmin
   # replicaCount: 1
   ## @param tfyWorkflowAdmin.environmentName Environment name for the tfyWorkflowAdmin
@@ -3448,7 +3452,7 @@ tfyNats:
       ## @param tfyNats.container.image.registry Registry for the container image (overrides global.registry if specified)
       registry: ""
       ## @param tfyNats.container.image.tag Container image tag
-      tag: 2.14.2
+      tag: 2.14.10
       ## @param tfyNats.container.image.repository Container image repository (without registry)
       repository: "tfy-images/nats"
     ## @skip tfyNats.container.patch Container patches
@@ -3563,23 +3567,27 @@ tfy-llm-gateway:
   env:
     CONTROL_PLANE_URL: http://{{ .Release.Name }}-tfy-proxy:8080
     PUBLIC_CONTROL_PLANE_URL: "{{ .Values.global.controlPlaneURL }}"
-  ## tfy-llm-gateway.proxy TLS sidecar (tfy-proxy) overrides.
-  ## The sidecar image is built from truefoundry-frontend-app, not the gateway
-  ## repo. Pinning the tag here (parent-chart override) lets a frontend-app-only
-  ## release update deployed sidecars without republishing the gateway OCI
-  ## chart. Gateway Chart.yaml versions must stay on the gateway image-tag line;
-  ## inventing a parallel version from the umbrella chart_version would collide
-  ## when a later gateway release reuses that number (OCI publish skips).
-  proxy:
-    ## tfy-llm-gateway.proxy.image Image override for the TLS sidecar
-    image:
-      ## @param tfy-llm-gateway.proxy.image.tag Tag for the gateway TLS sidecar (tfy-proxy)
-      tag: "v0.190.7"
+    # Rendered in the gateway chart context. See truefoundry.gateway.redisPassword.
+    REDIS_PASSWORD: '{{ include "truefoundry.gateway.redisPassword" . }}'
   ## tfy-llm-gateway.redis Redis subchart overrides for the LLM gateway
   redis:
-    ## @skip tfy-llm-gateway.redis.networkPolicy NetworkPolicy configuration for the gateway's Redis (disabled)
+    auth:
+      ## @param tfy-llm-gateway.redis.auth.enabled Enable authentication on the gateway's bundled Redis
+      enabled: true
+      ## @skip tfy-llm-gateway.redis.auth.password Resolved by the chart so Bitnami never generates the password itself; see truefoundry.redis.generatedPassword. Set global.redis.password to pin it instead.
+      password: '{{ include "truefoundry.redis.generatedPassword" . }}'
+    ## @skip tfy-llm-gateway.redis.networkPolicy Restrict gateway Redis ingress to the gateway pods in the same namespace.
     networkPolicy:
-      enabled: false
+      enabled: true
+      allowExternal: false
+      extraIngress:
+        - ports:
+            - port: 6379
+          from:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: "{{ .Release.Name }}"
+                  app.kubernetes.io/name: tfy-llm-gateway
   ## @param tfy-llm-gateway.enableOtelBuffer Deploy tfy-otel-buffer and export gateway traces through it. See README "OTEL buffer".
   enableOtelBuffer: true
   ## Overrides for the tfy-otel-buffer subchart (additionalSinks, buffer, forward, persistence, resources, …).
@@ -3619,8 +3627,12 @@ redis:
   architecture: standalone
   ## redis.auth Authentication configuration
   auth:
-    ## @param redis.auth.enabled Enable Redis authentication (off: the instance stays inside the cluster trust boundary)
-    enabled: false
+    ## @param redis.auth.enabled Enable Redis authentication. TrueForge uses the same generated or supplied password as the bundled Redis.
+    enabled: true
+    ## @skip redis.auth.password Resolved by the chart so Bitnami never generates the password itself; see truefoundry.redis.generatedPassword. Set global.redis.password to pin it instead.
+    password: '{{ include "truefoundry.redis.generatedPassword" . }}'
+    ## For redis.auth.existingSecret, also set trueforge.env.REDIS_PASSWORD to
+    ## ${k8s-secret/<secret>/<key>} (key defaults to redis-password).
   ## redis.image Image for Redis
   image:
     ## @param redis.image.registry Registry for the Redis image
@@ -3629,9 +3641,22 @@ redis:
     repository: tfy-images/bitnamilegacy/redis
     ## @param redis.image.tag Tag for the Redis image
     tag: 8.2.1-debian-12-r0
-  ## @skip redis.networkPolicy NetworkPolicy for the bundled Redis (the chart-level networkPolicy section covers it)
+  ## @skip redis.networkPolicy Restrict bundled Redis ingress to Redis peers and TrueForge in the same namespace. Other NetworkPolicies can add access.
   networkPolicy:
-    enabled: false
+    enabled: true
+    allowExternal: false
+    extraIngress:
+      - ports:
+          - port: 6379
+        from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/instance: "{{ .Release.Name }}"
+                app.kubernetes.io/name: trueforge
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/instance: "{{ .Release.Name }}"
+                app.kubernetes.io/name: trueforge-controller
   ## redis.volumePermissions Init container that fixes the ownership of the data volume (off by default)
   volumePermissions:
     ## @param redis.volumePermissions.containerSecurityContext [object] Security context for the volume-permissions init container, added to the Redis chart's own (`runAsUser: 0`)
@@ -4028,7 +4053,7 @@ deltaFusionIngestor:
     ## @param deltaFusionIngestor.image.repository Image repository for the DeltaFusion Ingestor (without registry)
     repository: "tfy-private-images/deltafusion-ingestor"
     ## @param deltaFusionIngestor.image.tag Image tag for the DeltaFusion Ingestor
-    tag: "v0.190.0"
+    tag: "v0.191.0"
     ## @param deltaFusionIngestor.image.optimized Use optimized image tag for the DeltaFusion Ingestor
     optimized: false
     ## @param deltaFusionIngestor.image.pullPolicy Image pull policy for the DeltaFusion Ingestor
@@ -4226,7 +4251,7 @@ deltaFusionCompaction:
     ## @param deltaFusionCompaction.image.repository Image repository for the deltaFusionCompaction image (without registry)
     repository: "tfy-private-images/deltafusion-ingestor"
     ## @param deltaFusionCompaction.image.tag Image tag for the deltaFusionCompaction
-    tag: "v0.190.0"
+    tag: "v0.191.0"
     ## @param deltaFusionCompaction.image.pullPolicy Image pull policy for the deltaFusionCompaction
     pullPolicy: IfNotPresent
     ## @param deltaFusionCompaction.image.optimized Use optimized image tag for the deltaFusionCompaction (set to "auto" to automatically enable if Karpenter is available, true to force enable, false to disable)
@@ -4330,6 +4355,18 @@ deltaFusionCompaction:
     agents:
       env:
         COMPACTION_TABLES: "gateway_feedbacks,gateway_agent_metrics"
+  ## @param deltaFusionCompaction.enableVacuumFull Bool to add an extra CronJob (df-compaction-vacuum-full) that runs vacuum in full mode to delete orphan files. COMPACTION_TABLES is built from the enabled tables.
+  enableVacuumFull: false
+  ## @param deltaFusionCompaction.vacuumFullJob [object] Overrides deep-merged onto deltaFusionCompaction for the vacuum full job. Set env.COMPACTION_TABLES to replace the computed table list.
+  vacuumFullJob:
+    schedule: "0 1 * * *"
+    activeDeadlineSeconds: 82800
+    env:
+      OTEL_SERVICE_NAME: deltafusion-compaction-vacuum
+      COMPACTION_ENABLED: "false"
+      DELETE_OLD_PARTITIONS_ENABLED: "true"
+      VACUUM_ENABLED: "true"
+      VACUUM_MODE: full
   ## @param deltaFusionCompaction.extraVolumes Extra volumes for the deltaFusionCompaction cron job
   extraVolumes: []
   ## @param deltaFusionCompaction.extraVolumeMounts Extra volume mounts for the deltaFusionCompaction cron job
@@ -4431,7 +4468,7 @@ deltaFusionQueryServer:
     ## @param deltaFusionQueryServer.image.repository Image repository for the deltaFusionQueryServer (without registry)
     repository: "tfy-private-images/deltafusion-query-server"
     ## @param deltaFusionQueryServer.image.tag Image tag for the deltaFusionQueryServer
-    tag: v0.190.1
+    tag: v0.191.0
     ## @skip deltaFusionQueryServer.image.optimized DEPRECATED: Use deltaFusionQueryServer.optimized (top-level) instead.
     ## Only consulted as a fallback when deltaFusionQueryServer.optimized is empty/unset.
     optimized: ""
@@ -4649,14 +4686,14 @@ tfyProxy:
   # replicaCount: 1
   ## @param tfyProxy.annotations [object] Annotations for the tfyProxy
   annotations: {}
-  ## tfyProxy.image Image for the tfyProxy
+  ## tfyProxy.image Image for the tfyProxy (standalone Caddy; same as tfy-cloudflared caddy)
   image:
     ## @param tfyProxy.image.registry Registry for the tfyProxy image (overrides global.registry if specified)
     registry: ""
     ## @param tfyProxy.image.repository Image repository for the tfyProxy (without registry)
-    repository: "tfy-private-images/tfy-proxy"
+    repository: "tfy-images/caddy"
     ## @param tfyProxy.image.tag Image tag for the tfyProxy
-    tag: "v0.190.7"
+    tag: "2.11.9-dev"
   ## @param tfyProxy.logLevel Log level for the tfyProxy (possible values: debug, info, warn, error, panic, fatal)
   logLevel: info
   ## tfyProxy.clientIp Real client IP preservation. Caddy v2.7+ trusts nothing by default and rewrites outbound X-Forwarded-For to only the immediate socket peer, so downstream services see the istio-gateway pod IP instead of the real client.
@@ -4671,8 +4708,6 @@ tfyProxy:
   useMcpV2: true
   ## @param tfyProxy.restrictInternalApis Restrict access to internal-only servicefoundry APIs (/api/svc/internal/*) from external users. When enabled, the tfy-proxy Caddyfile returns 403 for these paths; in-cluster callers reach them by hitting servicefoundry-server directly (bypassing this proxy).
   restrictInternalApis: false
-  ## @param tfyProxy.staticCacheHeaders Send Cache-Control headers for the control plane UI (hashed /assets/ files are immutable, everything else is revalidated) and return 404 for a missing /assets/ file instead of index.html. Changing it restarts tfy-proxy. Has no effect with proxyConfigOverride or existingProxyConfigMapName.
-  staticCacheHeaders: false
   ## @param tfyProxy.existingProxyConfigMapName Name of an existing ConfigMap containing Caddy configuration for tfyProxy. The ConfigMap must include `Caddyfile` as the key. Changing it does not roll tfy-proxy; run `kubectl rollout restart` afterwards.
   existingProxyConfigMapName: ""
   ## @param tfyProxy.proxyConfigOverride Nginx proxy configuration override for tfyProxy

@@ -150,7 +150,7 @@ cat > "$TMP/compare.py" <<'PY'
 import re, sys, yaml
 
 NOISY_LABELS = {"helm.sh/chart", "app.kubernetes.io/version"}
-RANDOM_SECRET_KEYS = {("Secret", "admin-password")}
+RANDOM_SECRET_KEYS = {("Secret", "admin-password"), ("Secret", "redis-password"), ("Secret", "REDIS_PASSWORD")}
 VERSION = re.compile(r"^v?\d+\.\d+\.\d+([-+][\w.-]+)?$")
 
 def untag(image):
@@ -178,10 +178,20 @@ def norm(o, path=()):
         return "<version>"
     return o
 
+# The Redis subchart owns its NetworkPolicies through redis.networkPolicy.enabled (on by
+# default), not through networkPolicy.mode, so every check here leaves them out.
+def subchart_owned_np(d):
+    if d["kind"] != "NetworkPolicy":
+        return False
+    chart = str(((d["metadata"].get("labels") or {}).get("helm.sh/chart", "")))
+    return chart.startswith("redis-")
+
 def load(f, kinds):
     docs = {}
     for d in yaml.safe_load_all(open(f)):
         if not d or (kinds and d["kind"] not in kinds):
+            continue
+        if subchart_owned_np(d):
             continue
         d = norm(d)
         if d["kind"] == "Secret":
@@ -210,23 +220,24 @@ def diff(a, b, path=""):
     elif a != b:
         yield path, a, b
 
-base_f, head_f, label, kinds = sys.argv[1], sys.argv[2], sys.argv[3], set(filter(None, sys.argv[4].split(",")))
-base, head = load(base_f, kinds), load(head_f, kinds)
-problems = []
-for k in sorted(set(base) - set(head)):
-    problems.append(f"removed: {k[0]}/{k[2]}")
-for k in sorted(set(head) - set(base)):
-    problems.append(f"added: {k[0]}/{k[2]}")
-for k in sorted(set(base) & set(head)):
-    for p, a, b in diff(base[k], head[k]):
-        s = lambda v: (str(v)[:100] + "…") if len(str(v)) > 100 else str(v)
-        problems.append(f"changed: {k[0]}/{k[2]} {p}: {s(a)} -> {s(b)}")
-if problems:
-    print(f"FAIL {label}: {len(problems)} difference(s)")
-    for p in problems[:40]:
-        print("  " + p)
-    sys.exit(1)
-print(f"ok: {label}: {len(head)} {'/'.join(sorted(kinds)) if 0 < len(kinds) <= 2 else 'objects'} identical")
+if __name__ == "__main__":
+    base_f, head_f, label, kinds = sys.argv[1], sys.argv[2], sys.argv[3], set(filter(None, sys.argv[4].split(",")))
+    base, head = load(base_f, kinds), load(head_f, kinds)
+    problems = []
+    for k in sorted(set(base) - set(head)):
+        problems.append(f"removed: {k[0]}/{k[2]}")
+    for k in sorted(set(head) - set(base)):
+        problems.append(f"added: {k[0]}/{k[2]}")
+    for k in sorted(set(base) & set(head)):
+        for p, a, b in diff(base[k], head[k]):
+            s = lambda v: (str(v)[:100] + "…") if len(str(v)) > 100 else str(v)
+            problems.append(f"changed: {k[0]}/{k[2]} {p}: {s(a)} -> {s(b)}")
+    if problems:
+        print(f"FAIL {label}: {len(problems)} difference(s)")
+        for p in problems[:40]:
+            print("  " + p)
+        sys.exit(1)
+    print(f"ok: {label}: {len(head)} {'/'.join(sorted(kinds)) if 0 < len(kinds) <= 2 else 'objects'} identical")
 PY
 
 fail=0
@@ -238,7 +249,7 @@ render() { # dir, out, value files...
     echo "FAIL: render $out"; grep -v coalesce "$out.err" | head -5 || true; return 1
   fi
 }
-count_np() { python3 -c 'import sys,yaml; print(sum(1 for d in yaml.safe_load_all(open(sys.argv[1])) if d and d["kind"]=="NetworkPolicy"))' "$1"; }
+count_np() { python3 -c 'import sys,yaml; sys.path.insert(0, sys.argv[2]); from compare import subchart_owned_np; print(sum(1 for d in yaml.safe_load_all(open(sys.argv[1])) if d and d["kind"]=="NetworkPolicy" and not subchart_owned_np(d)))' "$1" "$TMP"; }
 
 # a) legacy mode renders main's NetworkPolicies
 BASE_BRANCH="${PARITY_BASE_BRANCH:-${GITHUB_BASE_REF:-main}}"
