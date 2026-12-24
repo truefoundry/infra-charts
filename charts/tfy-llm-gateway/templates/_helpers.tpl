@@ -411,12 +411,59 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
 {{/*
+  Name the bundled Redis subchart gives its objects, mirroring common.names.fullname
+  from the Bitnami chart so Secret references stay in sync with it.
+*/}}
+{{- define "tfy-llm-gateway.redis.fullname" -}}
+{{- if .Values.redis.fullnameOverride -}}
+{{- .Values.redis.fullnameOverride | toString | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- $name := default "redis" .Values.redis.nameOverride -}}
+{{- $releaseName := regexReplaceAll "(-?[^a-z\\d\\-])+-?" (lower .Release.Name) "-" -}}
+{{- if contains $name $releaseName -}}
+{{- $releaseName | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-%s" $releaseName $name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+  Password for the bundled Redis, handed to the subchart through redis.auth.password.
+  Bitnami's own generator aborts `helm upgrade` when the Secret does not exist yet,
+  which it never does for a release that had authentication turned off, so the
+  password is resolved here instead: reuse the one already in the Secret, otherwise
+  generate one. Called with the Redis subchart context, which is what `tpl` passes
+  when it renders auth.password. An operator-supplied global.redis.password takes
+  precedence over this and is never reached.
+*/}}
+{{- define "tfy-llm-gateway.redis.generatedPassword" -}}
+{{- $stored := (lookup "v1" "Secret" (include "common.names.namespace" .) (include "common.names.fullname" .)).data -}}
+{{- if and $stored (index $stored "redis-password") -}}
+{{- index $stored "redis-password" | b64dec -}}
+{{- else -}}
+{{- randAlphaNum 32 -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
   Redis environment for the gateway.
 */}}
 {{- define "tfy-llm-gateway.redis.env" -}}
 {{- $env := dict -}}
 {{- if .Values.redis.enabled -}}
   {{- $_ := set $env "REDIS_HOST" (printf "%s-redis-master.%s.svc.cluster.local" .Release.Name (include "global.namespace" .)) -}}
+  {{- if .Values.redis.auth.enabled -}}
+    {{- $redisSecret := include "tfy-llm-gateway.redis.fullname" . -}}
+    {{- $redisKey := "redis-password" -}}
+    {{- if .Values.redis.auth.existingSecret -}}
+      {{- $redisSecret = .Values.redis.auth.existingSecret -}}
+      {{- if .Values.redis.auth.existingSecretPasswordKey -}}
+        {{- $redisKey = .Values.redis.auth.existingSecretPasswordKey -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $_ := set $env "REDIS_PASSWORD" (printf "${k8s-secret/%s/%s}" $redisSecret $redisKey) -}}
+  {{- end -}}
 {{- else if .Values.externalRedis.enabled -}}
   {{- with .Values.externalRedis.host }}
     {{- $_ := set $env "REDIS_HOST" . -}}
