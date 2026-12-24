@@ -907,6 +907,40 @@ component is "tfy-build" or "tfy-buildkitd-service".
 {{- end -}}
 
 {{/*
+Password for the bundled Redis, handed to the subchart through redis.auth.password.
+Bitnami's own generator aborts `helm upgrade` when the Secret does not exist yet, which
+it never does for a release that had authentication turned off, so the password is
+resolved here instead: reuse the one already in the Secret, otherwise generate one.
+Called with the Redis subchart context, which is what `tpl` passes when it renders
+auth.password. An operator-supplied global.redis.password takes precedence over this
+and is never reached.
+*/}}
+{{- define "truefoundry.redis.generatedPassword" -}}
+{{- $stored := (lookup "v1" "Secret" (include "common.names.namespace" .) (include "common.names.fullname" .)).data -}}
+{{- if and $stored (index $stored "redis-password") -}}
+{{- index $stored "redis-password" | b64dec -}}
+{{- else -}}
+{{- randAlphaNum 32 -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Password for TrueForge's bundled Redis connection. Uses the Redis subchart helper so the
+generated or supplied password matches the Redis Secret. An existing Secret is not copied
+into trueforge-redis-creds; TrueForge must read that Secret through trueforge.env.
+*/}}
+{{- define "truefoundry.redis.password" -}}
+{{- if and .Values.redis.enabled .Values.redis.auth.enabled -}}
+{{- if .Values.redis.auth.existingSecret -}}
+{{- else if index .Subcharts "redis" -}}
+{{- include "redis.password" (index .Subcharts "redis") -}}
+{{- else -}}
+{{- fail "bundled Redis authentication requires the redis subchart" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 Name the bundled Redis subchart gives its objects, mirroring common.names.fullname
 from the Bitnami chart so the master Service name stays in sync with it.
 */}}
@@ -921,6 +955,27 @@ from the Bitnami chart so the master Service name stays in sync with it.
 {{- else -}}
 {{- printf "%s-%s" $releaseName $name | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+REDIS_PASSWORD for tfy-llm-gateway.env. Call it with the gateway chart context, because the gateway
+renders its env through tpl. The bundled Redis resolves to a ${k8s-secret/<secret>/<key>} reference
+and an external Redis keeps its literal password.
+*/}}
+{{- define "truefoundry.gateway.redisPassword" -}}
+{{- if and .Values.redis.enabled .Values.redis.auth.enabled -}}
+{{- $secret := include "truefoundry.redis.fullname" . -}}
+{{- $key := "redis-password" -}}
+{{- if .Values.redis.auth.existingSecret -}}
+{{- $secret = tpl (.Values.redis.auth.existingSecret | toString) . -}}
+{{- with .Values.redis.auth.existingSecretPasswordKey -}}
+{{- $key = . -}}
+{{- end -}}
+{{- end -}}
+{{- printf "${k8s-secret/%s/%s}" $secret $key -}}
+{{- else if and .Values.externalRedis.enabled .Values.externalRedis.auth.password -}}
+{{- .Values.externalRedis.auth.password -}}
 {{- end -}}
 {{- end -}}
 

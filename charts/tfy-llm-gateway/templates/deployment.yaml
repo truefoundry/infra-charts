@@ -128,6 +128,15 @@ spec:
           {{- end }}
           image: "{{ .Values.proxy.image.registry | default .Values.image.registry | default .Values.global.image.registry }}/{{ .Values.proxy.image.repository }}:{{ .Values.proxy.image.tag | default .Values.image.tag }}"
           imagePullPolicy: {{ .Values.proxy.imagePullPolicy | default .Values.imagePullPolicy }}
+          # Same as tfy-proxy / tfy-cloudflared: tfy-images/caddy ENTRYPOINT is /usr/bin/caddy.
+          command:
+            - /usr/bin/caddy
+          args:
+            - run
+            - --config
+            - /etc/caddy/Caddyfile
+            - --adapter
+            - caddyfile
           ports:
             - name: https
               containerPort: {{ .Values.proxy.containerPort }}
