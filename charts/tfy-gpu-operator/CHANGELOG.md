@@ -5,7 +5,6 @@
 #### generic
 
 - Driver: 580.95.05 → 595.91.07
-- Warning: NVIDIA lists the 580 series as the last to support Maxwell, Pascal, and Volta GPUs (for example V100, P100). `autoUpgrade` is on, so nodes with these GPUs may move to a driver that does not support them. On those clusters, set `generic-gpu-operator.driver.version` to a 580.x release.
 - Breaking for older GPUs: driver 580 was the last branch to support Maxwell, Pascal, and Volta (for example V100, P100). Because `autoUpgrade` is on, nodes with these GPUs move to 595 and fail to initialize. Set `generic-gpu-operator.driver.version` to `"580.95.05"` for clusters that use them.
 
 If you are applying this chart using ArgoCD, you need to apply the following CRDs:
