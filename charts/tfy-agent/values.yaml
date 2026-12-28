@@ -83,9 +83,10 @@ global:
       ## @param global.customCA.image.registry Registry for the CA certificates initContainer image
       registry: "tfy.jfrog.io"
       ## @param global.customCA.image.repository Repository for the CA certificates initContainer image
-      repository: "tfy-mirror/alpine"
+      # Chainguard bash (not Alpine). The init container only needs sh+cat to merge CA bundles.
+      repository: "tfy-images/bash"
       ## @param global.customCA.image.tag Tag for the CA certificates initContainer image
-      tag: "3.21"
+      tag: "5"
 
 ## @section Configuration parameters
 ## Parameters to configure tfyAgent and tfyAgentProxy
