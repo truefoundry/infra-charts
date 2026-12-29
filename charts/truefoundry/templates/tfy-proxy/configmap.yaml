@@ -189,8 +189,9 @@ data:
       import security_headers
 
       {{- end }}
-      # UI is reverse_proxied to servicefoundry-server (no SPA file_server in this image).
+      # Serve static files
       encode zstd gzip
+      root * /usr/share/caddy
 
       {{- if .Values.global.proxy.cors.enabled }}
       import cors
@@ -231,13 +232,9 @@ data:
       handle /api/svc/internal/* {
         respond "Forbidden: Internal APIs are restricted from external users." 403
       }
-      # The catch-all proxies unprefixed paths to servicefoundry-server too.
-      handle /internal/* {
-        respond "Forbidden: Internal APIs are restricted from external users." 403
-      }
       {{- end }}
 
-      @svc_metrics path /api/svc/metrics /api/svc/metrics/ /metrics /metrics/
+      @svc_metrics path /api/svc/metrics /api/svc/metrics/
       handle @svc_metrics {
         respond "Forbidden: Metrics endpoint is restricted from external users." 403
       }
@@ -637,19 +634,27 @@ data:
         {{- include "tfy-proxy.natsUpstreamOpts" . }}
       }
 
-      # Catch-all: WS → NATS first, then SPA + leftovers → servicefoundry-server (SERVE_FRONTEND).
+      # Catch-all: WS first, then assets, then SPA
       handle /* {
-        route {
-          @websocket {
-            header_regexp Connection (?i).*upgrade.*
-            header Upgrade websocket
-          }
-
-          reverse_proxy @websocket {{ tpl .Values.global.proxy.tfyNats.host . }}:{{ .Values.global.proxy.tfyNats.port }}
-          {{- include "tfy-proxy.natsUpstreamOpts" . }}
-
-          reverse_proxy {{ tpl .Values.global.proxy.servicefoundryServerHost . }}:{{ .Values.servicefoundryServer.service.port }}{{- include "tfy-proxy.upstreamOpts" . }}
+        @websocket {
+          header_regexp Connection (?i).*upgrade.*
+          header Upgrade websocket
         }
+
+        reverse_proxy @websocket {{ tpl .Values.global.proxy.tfyNats.host . }}:{{ .Values.global.proxy.tfyNats.port }}
+        {{- include "tfy-proxy.natsUpstreamOpts" . }}
+
+        @assets {
+          path /assets/*
+        }
+
+        handle @assets {
+          try_files {path} {path}/
+          file_server
+        }
+
+        try_files {path} /index.html
+        file_server
       }
     }
   {{- end }}
