@@ -81,7 +81,7 @@ image:
   ## @param image.repository Image repository
   repository: tfy-images/vector
   ## @param image.tag Image tag. Chainguard Vector, synced from cgr.dev/truefoundry.com/vector.
-  tag: 0.63.0
+  tag: 0.64.0
   ## @param image.pullPolicy Image pull policy
   pullPolicy: IfNotPresent
 ## The default image on tfy.jfrog.io/tfy-images is pullable anonymously, so no secret is needed.
@@ -310,15 +310,17 @@ serviceAccount:
 
 ## @param readinessProbe [object] Readiness probe
 readinessProbe:
-  tcpSocket:
-    port: otlp-http
+  httpGet:
+    path: /health
+    port: api
   periodSeconds: 10
   timeoutSeconds: 3
   failureThreshold: 3
 ## @param livenessProbe [object] Liveness probe
 livenessProbe:
-  tcpSocket:
-    port: otlp-http
+  httpGet:
+    path: /health
+    port: api
   initialDelaySeconds: 10
   periodSeconds: 15
   timeoutSeconds: 3
