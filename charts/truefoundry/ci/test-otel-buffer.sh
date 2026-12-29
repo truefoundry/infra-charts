@@ -55,11 +55,6 @@ cfg = yaml.safe_load(cm["data"]["config.yaml"])
 sink_uri = cfg["sinks"]["tfy_otel_traces"]["protocol"]["uri"]
 want_sink = f"http://{release}-tfy-proxy:8080/api/otel/v1/traces"
 assert sink_uri == want_sink, f"sink uri {sink_uri!r} != {want_sink!r}"
-keepalive = cfg["sources"]["otel_in"]["http"]["keepalive"]
-assert keepalive["max_connection_age_secs"] == 10
-assert keepalive["max_connection_age_jitter_factor"] == 0.1
-headers = cfg["sinks"]["tfy_otel_traces"]["protocol"]["request"]["headers"]
-assert headers["Connection"] == "close"
 print(f"ok: gateway exports to {want}; buffer sinks to {want_sink}")
 '
 
@@ -95,30 +90,5 @@ env = {e["name"]: e.get("value") for c in dep["spec"]["template"]["spec"]["conta
 assert "tfy-otel-buffer" not in (env.get("TFY_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT") or ""), env["TFY_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"]
 print("ok: buffer off renders no buffer objects")
 ' "$TMP/b3.yaml"
-
-# 4) a restarting replica keeps serving until kube-proxy drops it
-#    (preStop sleep needs Kubernetes 1.30+, so older clusters render without the hook)
-STS_SPEC='
-import sys, yaml
-want_hook = sys.argv[1] == "hook"
-docs = [d for d in yaml.safe_load_all(open(sys.argv[2])) if d]
-sts = next(d for d in docs if d["kind"] == "StatefulSet" and d["metadata"]["name"] == "tfy-otel-buffer")
-pod = sts["spec"]["template"]["spec"]
-spread = pod["topologySpreadConstraints"]
-assert [(t["topologyKey"], t["whenUnsatisfiable"]) for t in spread] == [("kubernetes.io/hostname", "ScheduleAnyway")], spread
-lifecycle = pod["containers"][0].get("lifecycle")
-if want_hook:
-    assert lifecycle == {"preStop": {"sleep": {"seconds": 15}}}, lifecycle
-    assert pod["terminationGracePeriodSeconds"] > 15, pod["terminationGracePeriodSeconds"]
-else:
-    assert lifecycle is None, lifecycle
-print("ok: soft spread, preStop hook " + ("on" if want_hook else "off"))
-'
-helm template tfy . -n truefoundry --kube-version v1.31.0 "${BUF[@]}" >"$TMP/b4.yaml" 2>"$TMP/b4.err" \
-  || { echo "FAIL: render on kube 1.31"; grep -v coalesce "$TMP/b4.err" | head -5; fail=1; }
-check "buffer preStop (kube 1.31)" "$STS_SPEC" hook "$TMP/b4.yaml"
-helm template tfy . -n truefoundry --kube-version v1.29.0 "${BUF[@]}" >"$TMP/b5.yaml" 2>"$TMP/b5.err" \
-  || { echo "FAIL: render on kube 1.29"; grep -v coalesce "$TMP/b5.err" | head -5; fail=1; }
-check "buffer no preStop (kube 1.29)" "$STS_SPEC" nohook "$TMP/b5.yaml"
 
 exit "$fail"

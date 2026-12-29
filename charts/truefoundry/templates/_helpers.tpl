@@ -819,128 +819,6 @@ both are empty or null) so callers can merge more keys without a YAML round-trip
 {{- end -}}
 
 {{/*
-True when networkPolicy.mode is perComponent and buildEgress is enabled. Build workflow
-pods (tfy-build) and the shared buildkitd StatefulSet are then carved out of allow-all-egress
-and get a restricted egress policy instead.
-*/}}
-{{- define "truefoundry.buildEgress.enabled" -}}
-{{- $be := .Values.networkPolicy.buildEgress | default dict -}}
-{{- if and .Values.networkPolicy.enabled (eq (include "truefoundry.networkPolicyMode" .) "perComponent") (dig "enabled" false $be) -}}
-true
-{{- else -}}
-false
-{{- end -}}
-{{- end -}}
-
-{{/*
-Egress rules for build pods / buildkitd: DNS, optional control-plane peers, public IPv4/IPv6
-minus deniedEgressCIDRs, kubernetesAPICidrs, and extraEgress.
-Usage: include "truefoundry.buildEgressRules" (dict "context" . "component" "tfy-build")
-component is "tfy-build" or "tfy-buildkitd-service".
-*/}}
-{{- define "truefoundry.buildEgressRules" -}}
-{{- $root := .context -}}
-{{- $component := .component -}}
-{{- $instance := $root.Release.Name -}}
-{{- $be := $root.Values.networkPolicy.buildEgress | default dict -}}
-{{- $denied := $be.deniedEgressCIDRs | default list -}}
-{{- $deniedV4 := list -}}
-{{- $deniedV6 := list -}}
-{{- range $denied }}
-{{- if contains ":" . }}
-{{- $deniedV6 = append $deniedV6 . }}
-{{- else }}
-{{- $deniedV4 = append $deniedV4 . }}
-{{- end }}
-{{- end -}}
-# DNS (UDP + TCP 53) to any resolver
-- ports:
-    - port: 53
-      protocol: UDP
-    - port: 53
-      protocol: TCP
-{{- if eq $component "tfy-build" }}
-# Build status callback to servicefoundry-server
-- to:
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/instance: {{ $instance | quote }}
-          app.kubernetes.io/name: servicefoundry-server
-  ports:
-    - port: 3000
-      protocol: TCP
-# Shared BuildKit daemon (external buildkit path)
-- to:
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/instance: {{ $instance | quote }}
-          app.kubernetes.io/name: tfy-buildkitd-service
-  ports:
-    - port: 1234
-      protocol: TCP
-{{- end }}
-{{- range ($be.kubernetesAPICidrs | default list) }}
-# Kubernetes API (Argo workflow executors)
-- to:
-    - ipBlock:
-        cidr: {{ . | quote }}
-{{- end }}
-# Public IPv4 (registries, git, package mirrors); subtract deniedEgressCIDRs
-- to:
-    - ipBlock:
-        cidr: 0.0.0.0/0
-        {{- with $deniedV4 }}
-        except:
-          {{- toYaml . | nindent 10 }}
-        {{- end }}
-# Public IPv6 (emitted unconditionally so dual-stack AAAA answers are not silently denied)
-- to:
-    - ipBlock:
-        cidr: ::/0
-        {{- with $deniedV6 }}
-        except:
-          {{- toYaml . | nindent 10 }}
-        {{- end }}
-{{- with ($be.extraEgress | default list) }}
-{{ toYaml . }}
-{{- end }}
-{{- end -}}
-
-{{/*
-Password for the bundled Redis, handed to the subchart through redis.auth.password.
-Bitnami's own generator aborts `helm upgrade` when the Secret does not exist yet, which
-it never does for a release that had authentication turned off, so the password is
-resolved here instead: reuse the one already in the Secret, otherwise generate one.
-Called with the Redis subchart context, which is what `tpl` passes when it renders
-auth.password. An operator-supplied global.redis.password takes precedence over this
-and is never reached.
-*/}}
-{{- define "truefoundry.redis.generatedPassword" -}}
-{{- $stored := (lookup "v1" "Secret" (include "common.names.namespace" .) (include "common.names.fullname" .)).data -}}
-{{- if and $stored (index $stored "redis-password") -}}
-{{- index $stored "redis-password" | b64dec -}}
-{{- else -}}
-{{- randAlphaNum 32 -}}
-{{- end -}}
-{{- end -}}
-
-{{/*
-Password for TrueForge's bundled Redis connection. Uses the Redis subchart helper so the
-generated or supplied password matches the Redis Secret. An existing Secret is not copied
-into trueforge-redis-creds; TrueForge must read that Secret through trueforge.env.
-*/}}
-{{- define "truefoundry.redis.password" -}}
-{{- if and .Values.redis.enabled .Values.redis.auth.enabled -}}
-{{- if .Values.redis.auth.existingSecret -}}
-{{- else if index .Subcharts "redis" -}}
-{{- include "redis.password" (index .Subcharts "redis") -}}
-{{- else -}}
-{{- fail "bundled Redis authentication requires the redis subchart" -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
-
-{{/*
 Name the bundled Redis subchart gives its objects, mirroring common.names.fullname
 from the Bitnami chart so the master Service name stays in sync with it.
 */}}
@@ -955,27 +833,6 @@ from the Bitnami chart so the master Service name stays in sync with it.
 {{- else -}}
 {{- printf "%s-%s" $releaseName $name | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
-{{- end -}}
-{{- end -}}
-
-{{/*
-REDIS_PASSWORD for tfy-llm-gateway.env. Call it with the gateway chart context, because the gateway
-renders its env through tpl. The bundled Redis resolves to a ${k8s-secret/<secret>/<key>} reference
-and an external Redis keeps its literal password.
-*/}}
-{{- define "truefoundry.gateway.redisPassword" -}}
-{{- if and .Values.redis.enabled .Values.redis.auth.enabled -}}
-{{- $secret := include "truefoundry.redis.fullname" . -}}
-{{- $key := "redis-password" -}}
-{{- if .Values.redis.auth.existingSecret -}}
-{{- $secret = tpl (.Values.redis.auth.existingSecret | toString) . -}}
-{{- with .Values.redis.auth.existingSecretPasswordKey -}}
-{{- $key = . -}}
-{{- end -}}
-{{- end -}}
-{{- printf "${k8s-secret/%s/%s}" $secret $key -}}
-{{- else if and .Values.externalRedis.enabled .Values.externalRedis.auth.password -}}
-{{- .Values.externalRedis.auth.password -}}
 {{- end -}}
 {{- end -}}
 
@@ -1051,15 +908,4 @@ Renders "true" or "".
 {{- else if (.Values.tags | default dict).llmGateway -}}
 true
 {{- end -}}
-{{- end -}}
-
-{{/*
-The port the tfy-llm-gateway subchart runs on: its `service.port`, which is the
-subchart's single port knob and drives its process, Service and probes alike.
-tfy-proxy dials that Service, so it derives the port from here instead of
-repeating the default.
-*/}}
-{{- define "truefoundry.llmGateway.port" -}}
-{{- $gw := index .Values "tfy-llm-gateway" | default dict -}}
-{{- ($gw.service | default dict).port | default 8787 -}}
 {{- end -}}

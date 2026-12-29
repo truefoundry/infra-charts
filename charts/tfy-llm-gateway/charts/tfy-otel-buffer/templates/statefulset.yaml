@@ -87,18 +87,15 @@ spec:
             {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-          {{- if and (gt (int .Values.preStopSleepSeconds) 0) (semverCompare ">=1.30.0-0" .Capabilities.KubeVersion.Version) }}
-          lifecycle:
-            preStop:
-              sleep:
-                seconds: {{ int .Values.preStopSleepSeconds }}
-          {{- end }}
           ports:
             - name: otlp-grpc
               containerPort: 4317
               protocol: TCP
             - name: otlp-http
               containerPort: 4318
+              protocol: TCP
+            - name: api
+              containerPort: 8686
               protocol: TCP
             - name: prom-exporter
               containerPort: 9598
