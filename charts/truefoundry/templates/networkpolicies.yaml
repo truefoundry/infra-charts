@@ -32,7 +32,6 @@ spec:
       app.kubernetes.io/instance: {{ $instance | quote }}
   policyTypes:
     - Ingress
-{{- $buildEgress := eq (include "truefoundry.buildEgress.enabled" .) "true" }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -47,59 +46,10 @@ spec:
   podSelector:
     matchLabels:
       app.kubernetes.io/instance: {{ $instance | quote }}
-    {{- if $buildEgress }}
-    # Build workflow / buildkitd pods get networkPolicy.buildEgress instead.
-    matchExpressions:
-      - key: app.kubernetes.io/name
-        operator: NotIn
-        values:
-          - tfy-build
-          - tfy-buildkitd-service
-    {{- end }}
   policyTypes:
     - Egress
   egress:
     - {}
-{{- if $buildEgress }}
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: {{ include "truefoundry.networkPolicyName" (dict "context" . "suffix" "egr-tfy-build") }}
-  namespace: {{ include "global.namespace" . }}
-  annotations:
-    {{- include "networkPolicy.annotations" . | nindent 4 }}
-  labels:
-    {{- include "networkPolicy.labels" . | nindent 4 }}
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/instance: {{ $instance | quote }}
-      app.kubernetes.io/name: tfy-build
-  policyTypes:
-    - Egress
-  egress:
-    {{- include "truefoundry.buildEgressRules" (dict "context" . "component" "tfy-build") | nindent 4 }}
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: {{ include "truefoundry.networkPolicyName" (dict "context" . "suffix" "egr-tfy-buildkitd-service") }}
-  namespace: {{ include "global.namespace" . }}
-  annotations:
-    {{- include "networkPolicy.annotations" . | nindent 4 }}
-  labels:
-    {{- include "networkPolicy.labels" . | nindent 4 }}
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/instance: {{ $instance | quote }}
-      app.kubernetes.io/name: tfy-buildkitd-service
-  policyTypes:
-    - Egress
-  egress:
-    {{- include "truefoundry.buildEgressRules" (dict "context" . "component" "tfy-buildkitd-service") | nindent 4 }}
-{{- end }}
 {{- range $key, $comp := $components }}
 {{- if and (kindIs "map" $comp) $comp.name }}
 ---

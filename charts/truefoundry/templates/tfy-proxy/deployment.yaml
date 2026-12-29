@@ -30,7 +30,6 @@ spec:
         {{- include "tfy-proxy.podLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "tfy-proxy.serviceAccountName" . }}
-      automountServiceAccountToken: {{ .Values.tfyProxy.automountServiceAccountToken }}
       {{- with (include "truefoundry.podSecurityContext" (dict "local" .Values.tfyProxy.podSecurityContext "global" .Values.global.podSecurityContext)) }}
       securityContext:
         {{- . | nindent 8 }}
@@ -50,16 +49,6 @@ spec:
             {{- include "tfy-proxy.env" . | trim | nindent 12 }}
           image: "{{ .Values.tfyProxy.image.registry | default .Values.global.image.registry }}/{{ .Values.tfyProxy.image.repository }}:{{ .Values.tfyProxy.image.tag }}"
           imagePullPolicy: {{ .Values.tfyProxy.imagePullPolicy }}
-          # Override entrypoint so tfy-images/caddy (ENTRYPOINT ["/usr/bin/caddy"]) launches as `caddy run ...`
-          # (same pattern as tfy-cloudflared's Caddy deployment).
-          command:
-            - /usr/bin/caddy
-          args:
-            - run
-            - --config
-            - /etc/caddy/Caddyfile
-            - --adapter
-            - caddyfile
           ports:
             - name: http
               containerPort: {{ .Values.tfyProxy.service.port }}
