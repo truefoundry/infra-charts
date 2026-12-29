@@ -222,7 +222,7 @@ LLM-Gateway Helm Chart
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | `bootstrap.image.registry`             | Registry for the bootstrap image (defaults to global.image.registry)                                            | `""`                               |
 | `bootstrap.image.repository`           | Bootstrap image repository (without registry)                                                                   | `tfy-images/truefoundry-bootstrap` |
-| `bootstrap.image.tag`                  | Bootstrap image tag                                                                                             | `0.1.9`                            |
+| `bootstrap.image.tag`                  | Bootstrap image tag                                                                                             | `0.1.10`                           |
 | `bootstrap.imagePullPolicy`            | Image pull policy for the bootstrap job                                                                         | `IfNotPresent`                     |
 | `bootstrap.imagePullSecrets`           | Image pull secrets for the bootstrap job (defaults to the gateway's)                                            | `[]`                               |
 | `bootstrap.serviceAccount.create`      | Create the service account. Set to false to bring your own, named below.                                        | `true`                             |
