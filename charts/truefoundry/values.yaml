@@ -24,7 +24,7 @@ global:
   controlPlaneURL: >-
     http://tfy-proxy:8080
   ## @param global.controlPlaneChartVersion Version of control-plane chart
-  controlPlaneChartVersion: 0.191.3
+  controlPlaneChartVersion: 0.191.7
   ## global.multitenant Multitenant control plane configuration
   multitenant:
     ## @param global.multitenant.enabled Enable multitenant env injection
@@ -1383,7 +1383,7 @@ servicefoundryServer:
     ## @param servicefoundryServer.image.repository Image repository for the servicefoundry server (without registry)
     repository: "tfy-private-images/servicefoundry-server"
     ## @param servicefoundryServer.image.tag Image tag for the servicefoundry server
-    tag: "v0.191.3"
+    tag: "v0.191.6"
   ## @param servicefoundryServer.environmentName Environment name for the servicefoundry server
   environmentName: default
   ## @param servicefoundryServer.envSecretName Secret name for the servicefoundry server environment variables
@@ -1612,8 +1612,8 @@ servicefoundryServer:
     FE_ENABLE_TRUEROUTER: '{{ if .Values.truerouter.enabled }}true{{ end }}'
     TRUEROUTER_BILLING_URL: '{{ .Values.truerouter.billingURL }}'
     FE_ENABLE_CONNECT: 'true'
-    LICENSE_JWT: '{{ .Values.global.licenseJwt }}'
-    SUPPORT_JWT_JWKS: '{{ .Values.global.supportJwtJwks }}'
+    LICENSE_JWT: '${k8s-secret/truefoundry-creds/LICENSE_JWT}'
+    SUPPORT_JWT_JWKS: '${k8s-secret/truefoundry-creds/SUPPORT_JWT_JWKS}'
     FE_ENABLE_TRACES_SEARCH_INPUT_SHORTHAND: 'true'
     FE_MDM_RELEASE_TAG: v3.0.6
     GITHUB_CLIENT_ID: ''
@@ -1832,7 +1832,7 @@ tfyK8sController:
     ## @param tfyK8sController.image.repository Image repository for the tfyK8sController (without registry)
     repository: "tfy-private-images/tfy-k8s-controller"
     ## @param tfyK8sController.image.tag Image tag for the tfyK8sController
-    tag: "v0.191.0"
+    tag: "v0.191.1"
   ## @param tfyK8sController.environmentName Environment name for tfyK8sController
   environmentName: default
   ## @param tfyK8sController.envSecretName Secret name for the tfyK8sController environment variables
@@ -3452,7 +3452,7 @@ tfyNats:
       ## @param tfyNats.container.image.registry Registry for the container image (overrides global.registry if specified)
       registry: ""
       ## @param tfyNats.container.image.tag Container image tag
-      tag: 2.14.10
+      tag: 2.14.11
       ## @param tfyNats.container.image.repository Container image repository (without registry)
       repository: "tfy-images/nats"
     ## @skip tfyNats.container.patch Container patches
