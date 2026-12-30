@@ -24,8 +24,10 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- if (eq (include "tfy-agent.workloadIdentity.mountEnabled" .) "true") }}
-      {{/* Same SA as tfy-agent so projected JWT claims match the cluster WIF mapping. */}}
+      {{- if or .Values.tfyAgent.enabled (eq (include "tfy-agent.workloadIdentity.mountEnabled" .) "true") }}
+      {{/* Same SA as tfy-agent: keeps sds-server's RBAC and projected JWT claims aligned with the agent.
+           Falls back to the sds-server SA only when the agent is disabled and WIF is off, so the
+           tfy-agent SA (which is not created in that case) is never referenced. */}}
       serviceAccountName: {{ include "tfy-agent.serviceAccountName" . }}
       {{- else }}
       serviceAccountName: {{ include "sds-server.serviceAccountName" . }}
