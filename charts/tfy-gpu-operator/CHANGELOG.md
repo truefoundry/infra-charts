@@ -1,5 +1,20 @@
 ## Changelog
 
+### 0.6.1
+
+#### generic
+
+- Driver: 580.95.05 → 595.91.07
+- Breaking for older GPUs: driver 580 was the last branch to support Maxwell, Pascal, and Volta (for example V100, P100). Because `autoUpgrade` is on, nodes with these GPUs move to 595 and fail to initialize. Set `generic-gpu-operator.driver.version` to `"580.95.05"` for clusters that use them.
+
+If you are applying this chart using ArgoCD, you need to apply the following CRDs:
+
+```shell
+kubectl apply -f https://raw.githubusercontent.com/NVIDIA/gpu-operator/refs/tags/v26.7.2/deployments/gpu-operator/crds/nvidia.com_nvidiadrivers.yaml
+kubectl apply -f https://raw.githubusercontent.com/NVIDIA/gpu-operator/refs/tags/v26.7.2/deployments/gpu-operator/crds/nvidia.com_clusterpolicies.yaml
+kubectl apply -f https://raw.githubusercontent.com/NVIDIA/gpu-operator/refs/tags/v26.7.2/deployments/gpu-operator/crds/nvidia.com_gpuclusters.yaml
+```
+
 ### 0.6.0
 
 Covers changes since 0.4.7, the last final release. There was no final 0.5.0.
